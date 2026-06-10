@@ -1,0 +1,2964 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>PROJECT X: THE WATCHER</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&display=swap');
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #000;
+    }
+
+    #game {
+      font-family: 'Share Tech Mono', monospace;
+      background: #0a0a0e;
+      color: #c8d8c0;
+      min-height: 100vh;
+      padding: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    #scanline {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.08) 2px,
+        rgba(0,0,0,0.08) 4px
+      );
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    #hud {
+      background: #0d1a0d;
+      border-bottom: 1px solid #2a4a2a;
+      padding: 8px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 11px;
+    }
+
+    .hud-gov { color: #e05050; }
+    .hud-bar { display: inline-flex; align-items: center; gap: 5px; }
+    .bar-wrap {
+      width: 50px;
+      height: 7px;
+      background: #1a2a1a;
+      border: 1px solid #2a4a2a;
+      border-radius: 1px;
+      overflow: hidden;
+    }
+    .bar-fill { height: 100%; transition: width 0.5s; }
+    .bar-gov .bar-fill { background: #e05050; }
+    .bar-L .bar-fill { background: #50a0e0; }
+    .bar-P .bar-fill { background: #e09050; }
+    .bar-V .bar-fill { background: #a050e0; }
+
+    .hud-label { color: #608060; font-size: 10px; }
+    .hud-val { font-size: 10px; min-width: 28px; }
+
+    #main {
+      padding: 16px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: calc(100vh - 48px);
+    }
+
+    #scene-header {
+      font-family: 'VT323', monospace;
+      font-size: 20px;
+      color: #70c070;
+      border-left: 3px solid #3a7a3a;
+      padding-left: 10px;
+      letter-spacing: 1px;
+    }
+
+    #sprite-area {
+      display: flex;
+      gap: 12px;
+      align-items: flex-end;
+      min-height: 90px;
+      padding: 8px 0;
+      flex-wrap: wrap;
+    }
+
+    .char-sprite {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .char-sprite canvas {
+      image-rendering: pixelated;
+      width: 48px;
+      height: 64px;
+    }
+
+    .char-name {
+      font-size: 10px;
+      color: #608060;
+      letter-spacing: 1px;
+    }
+
+    #dialogue-box {
+      background: #0d1a0d;
+      border: 1px solid #2a4a2a;
+      border-radius: 2px;
+      padding: 12px 14px;
+      min-height: 140px;
+      position: relative;
+    }
+
+    #dialogue-speaker {
+      font-size: 11px;
+      color: #70c070;
+      margin-bottom: 6px;
+      letter-spacing: 2px;
+    }
+
+    #dialogue-text {
+      font-size: 13px;
+      line-height: 1.8;
+      color: #b0c8a8;
+      white-space: pre-wrap;
+    }
+
+    #cursor-blink {
+      display: inline-block;
+      width: 8px;
+      height: 13px;
+      background: #70c070;
+      animation: blink 1s step-end infinite;
+      vertical-align: middle;
+      margin-left: 2px;
+    }
+
+    @keyframes blink {
+      50% { opacity: 0; }
+    }
+
+    #choices {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: 4px;
+    }
+
+    .choice-btn {
+      background: #0a120a;
+      border: 1px solid #2a4a2a;
+      color: #90c890;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 12px;
+      padding: 10px 14px;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s;
+      border-radius: 2px;
+      position: relative;
+      line-height: 1.6;
+    }
+
+    .choice-btn:before {
+      content: '> ';
+      color: #3a7a3a;
+    }
+
+    .choice-btn:hover {
+      background: #142014;
+      border-color: #70c070;
+      color: #d0f0d0;
+    }
+
+    .choice-btn:active {
+      transform: translateX(2px);
+    }
+
+    .choice-btn.danger {
+      border-color: #8a2020;
+      color: #ff8a8a;
+      background: #180606;
+    }
+
+    .choice-btn.danger:before {
+      color: #d04040;
+    }
+
+    .choice-btn.danger:hover {
+      background: #2a0a0a;
+      border-color: #e05050;
+      color: #ffd0d0;
+      box-shadow: 0 0 10px rgba(224,80,80,0.18);
+    }
+
+    #continue-btn {
+      background: #0a120a;
+      border: 1px solid #2a4a2a;
+      color: #70c070;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 13px;
+      cursor: pointer;
+      padding: 12px 0;
+      letter-spacing: 3px;
+      animation: pulse-text 2s ease-in-out infinite;
+      align-self: stretch;
+      border-radius: 2px;
+      text-align: center;
+    }
+
+    @keyframes pulse-text {
+      50% { opacity: 0.5; }
+    }
+
+    #continue-btn:hover {
+      background: #142014;
+      border-color: #70c070;
+      color: #d0f0d0;
+    }
+
+    #report-ui {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    #report-header {
+      font-family: 'VT323', monospace;
+      font-size: 20px;
+      color: #4080e0;
+      border-bottom: 1px solid #204060;
+      padding-bottom: 6px;
+      letter-spacing: 2px;
+    }
+
+    #report-warning {
+      font-size: 10px;
+      color: #806030;
+      border: 1px solid #604020;
+      padding: 6px 10px;
+      border-radius: 2px;
+      background: #100c00;
+      line-height: 1.6;
+    }
+
+    #stat-change {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-family: 'VT323', monospace;
+      font-size: 22px;
+      pointer-events: none;
+      opacity: 0;
+      transition: none;
+      z-index: 20;
+      text-shadow: 0 0 10px rgba(255,255,255,0.1);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      text-align: center;
+    }
+
+    .stat-up { color: #50e050; }
+    .stat-down { color: #e05050; }
+
+    #overlay {
+      position: absolute;
+      inset: 0;
+      background: #000;
+      z-index: 15;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 16px;
+      opacity: 1;
+      transition: opacity 0.8s;
+      text-align: center;
+      padding: 20px;
+    }
+
+    #overlay h1 {
+      font-family: 'VT323', monospace;
+      font-size: 36px;
+      color: #70c070;
+      letter-spacing: 4px;
+      text-shadow: 0 0 20px #30a030;
+    }
+
+    #overlay p {
+      font-size: 12px;
+      color: #406040;
+      letter-spacing: 2px;
+      line-height: 1.7;
+      max-width: 600px;
+    }
+
+    .btn-sys {
+      background: none;
+      border: 1px solid #3a7a3a;
+      color: #70c070;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 13px;
+      padding: 10px 28px;
+      cursor: pointer;
+      letter-spacing: 3px;
+      transition: all 0.2s;
+      margin-top: 8px;
+    }
+
+    .btn-sys:hover {
+      background: #0d1a0d;
+      border-color: #70c070;
+      box-shadow: 0 0 12px rgba(70,180,70,0.15);
+    }
+
+    .glitch-text {
+      animation: glitch 4s ease-in-out infinite;
+    }
+
+    @keyframes glitch {
+      0%, 90%, 100% { transform: none; opacity: 1; }
+      92% { transform: translateX(-2px); opacity: 0.8; }
+      94% { transform: translateX(2px); opacity: 1; }
+      96% { transform: none; clip-path: inset(30% 0 20% 0); }
+      98% { clip-path: none; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="game">
+  <div id="scanline"></div>
+
+  <div id="overlay">
+    <h1 class="glitch-text">PROJECT X</h1>
+    <p>: THE WATCHER :</p>
+    <button class="btn-sys" onclick="startGame()">[ 접속 ]</button>
+  </div>
+
+  <div id="boot-screen" style="display:none; position:absolute; inset:0; background:#0a0a0e; z-index:14; align-items:center; justify-content:center; flex-direction:column; gap:10px; padding:20px;">
+    <div id="boot-text" style="font-family:'Share Tech Mono',monospace; font-size:13px; color:#70c070; line-height:2; text-align:left; max-width:420px; white-space:pre-wrap;"></div>
+  </div>
+  <div id="hud">
+    <div class="hud-bar" title="정부 감시도: 수치가 높을수록 정부의 의심을 받습니다">
+      <span class="hud-label" style="color:#e05050;">감시도</span>
+      <div class="bar-wrap bar-gov"><div class="bar-fill" id="bar-gov" style="width:20%"></div></div>
+      <span class="hud-val hud-gov" id="val-gov">20%</span>
+    </div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <div class="hud-bar" title="Lock 신뢰도">
+        <span class="hud-label">Lock</span>
+        <div class="bar-wrap bar-L"><div class="bar-fill" id="bar-L" style="width:50%"></div></div>
+        <span class="hud-val" style="color:#50a0e0" id="val-L">50%</span>
+      </div>
+      <div class="hud-bar" title="Patch 신뢰도">
+        <span class="hud-label">Patch</span>
+        <div class="bar-wrap bar-P"><div class="bar-fill" id="bar-P" style="width:50%"></div></div>
+        <span class="hud-val" style="color:#e09050" id="val-P">50%</span>
+      </div>
+      <div class="hud-bar" title="Veil 신뢰도">
+        <span class="hud-label">Veil</span>
+        <div class="bar-wrap bar-V"><div class="bar-fill" id="bar-V" style="width:50%"></div></div>
+        <span class="hud-val" style="color:#a050e0" id="val-V">50%</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="main">
+    <div id="scene-header">// 통신망 접속 중...</div>
+
+    <div id="sprite-area"></div>
+
+    <div id="dialogue-box">
+      <div id="dialogue-speaker">SYSTEM</div>
+      <div id="dialogue-text"><span id="cursor-blink"></span></div>
+    </div>
+
+    <div id="choices"></div>
+
+    <div id="report-ui">
+      <div id="report-header">[ 정기 보고서 ]</div>
+      <div id="report-warning">
+        주의: 거짓된 정보나 주관적 감정이 섞인 보고는 금지됩니다.<br>
+        모든 기록은 중앙 감시 시스템에 의해 검열 및 보존됩니다.
+      </div>
+    </div>
+
+    <button id="continue-btn" onclick="if(typeof _continueHandler==='function')_continueHandler();" style="display:none">[ 계속 — ENTER ]</button>
+  </div>
+
+  <div id="stat-change"></div>
+</div>
+
+<script>
+let G = {
+  gov: 20,
+  trust: { L: 50, P: 50, V: 50 },
+  flags: {
+    hasBackup: false,
+    heardWitnessTruth: false,
+    sawPatchLog: false,
+    sawVeilBreak: false
+  }
+};
+
+let SaveData = null;
+
+function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+
+function updateHUD() {
+  document.getElementById('bar-gov').style.width = Math.round(G.gov)+'%';
+  document.getElementById('val-gov').textContent = Math.round(G.gov)+'%';
+
+  ['L','P','V'].forEach(k => {
+    document.getElementById('bar-'+k).style.width = Math.round(G.trust[k])+'%';
+    document.getElementById('val-'+k).textContent = Math.round(G.trust[k])+'%';
+  });
+}
+
+let statQueue = [];
+let statDisplaying = false;
+
+function showStat(text, isUp) {
+  statQueue.push({ text, isUp });
+  if (!statDisplaying) processStatQueue();
+}
+
+function processStatQueue() {
+  if (statQueue.length === 0) { statDisplaying = false; return; }
+  statDisplaying = true;
+
+  // 여러 개 묶어서 한 번에 표시
+  const batch = statQueue.splice(0, statQueue.length);
+  const el = document.getElementById('stat-change');
+
+  el.innerHTML = batch.map(s =>
+    `<span class="${s.isUp ? 'stat-up' : 'stat-down'}">${s.text}</span>`
+  ).join('  ');
+
+  el.style.opacity = '1';
+  el.style.transition = 'none';
+
+  setTimeout(() => {
+    el.style.transition = 'opacity 1.2s';
+    el.style.opacity = '0';
+    setTimeout(() => { statDisplaying = false; processStatQueue(); }, 1300);
+  }, 1000);
+}
+
+function changeStat(key, delta) {
+  if(key === 'gov') {
+    G.gov = clamp(G.gov + delta, 0, 100);
+  } else {
+    G.trust[key] = clamp(G.trust[key] + delta, 0, 100);
+  }
+
+  const label = key === 'gov' ? '감시도' : key;
+  showStat(label + ' ' + (delta > 0 ? '+' : '') + delta + '%', delta > 0);
+  updateHUD();
+}
+
+function changeStats(changes) {
+  // changes: [{key, delta}, ...] — 여러 스탯 동시 변경 후 한꺼번에 표시
+  changes.forEach(({key, delta}) => {
+    if(key === 'gov') G.gov = clamp(G.gov + delta, 0, 100);
+    else G.trust[key] = clamp(G.trust[key] + delta, 0, 100);
+    const label = key === 'gov' ? '감시도' : key;
+    showStat(label + ' ' + (delta > 0 ? '+' : '') + delta + '%', delta > 0);
+  });
+  updateHUD();
+}
+
+function saveCheckpoint() {
+  SaveData = JSON.parse(JSON.stringify(G));
+}
+
+function restoreCheckpoint() {
+  if(SaveData) {
+    G = JSON.parse(JSON.stringify(SaveData));
+    updateHUD();
+    scene_ep4_start();
+  }
+}
+
+// ── 비프음 시스템 ──────────────────────────────
+let _audioCtx = null;
+function getAudioCtx() {
+  if (!_audioCtx) _audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (_audioCtx.state === 'suspended') _audioCtx.resume();
+  return _audioCtx;
+}
+
+function playBeep() {
+  const speaker = document.getElementById('dialogue-speaker').textContent.trim();
+  const isCharacter = !['SYSTEM', '[ 독백 ]', '[ 대통령의 일기 ]', 'SYSTEM_BOOT'].includes(speaker);
+
+  const ctx = getAudioCtx();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+
+  if (isCharacter) {
+    // 인물 대사: 높은 전자음
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(1500, ctx.currentTime);
+    gain.gain.setValueAtTime(0.04, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.055);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.055);
+  } else {
+    // SYSTEM/독백: 중간 음
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    gain.gain.setValueAtTime(0.06, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.08);
+  }
+}
+// ───────────────────────────────────────────────
+
+let typeTimer = null;
+let typeIdx = 0;
+
+let _typeCallback = null;
+let _isTyping = false;
+
+function skipTyping() {
+  if (!_isTyping) return false;
+  clearTimeout(typeTimer);
+  const el = document.getElementById('dialogue-text');
+  // 커서 제거 후 전체 텍스트 즉시 출력
+  el.textContent = _currentTypeText;
+  _isTyping = false;
+  if (_typeCallback) {
+    const cb = _typeCallback;
+    _typeCallback = null;
+    cb();
+  }
+  return true;
+}
+
+let _currentTypeText = '';
+
+function typeText(txt, cb) {
+  clearInterval(typeTimer);
+  _currentTypeText = txt;
+  _typeCallback = cb;
+  _isTyping = true;
+
+  const el = document.getElementById('dialogue-text');
+  typeIdx = 0;
+  el.textContent = '';
+
+  const cursor = document.createElement('span');
+  cursor.id = 'cursor-blink';
+  el.appendChild(cursor);
+
+  // 보고서 화면이면 딜레이 없이 진행
+  const isReport = document.getElementById('report-ui').style.display === 'flex';
+
+  function typeNext() {
+    if(typeIdx >= txt.length) {
+      _isTyping = false;
+      _typeCallback = null;
+      if(cb) cb();
+      return;
+    }
+    const ch = txt[typeIdx++];
+    cursor.before(ch);
+    if (ch !== ' ' && ch !== '\n') playBeep();
+
+    // 문장 끝 문자 뒤 0.5초 딜레이 (보고서 제외, 다음 문자가 줄바꿈이나 공백일 때만)
+    const nextCh = txt[typeIdx];
+    if (!isReport && (ch === '.' || ch === '!' || ch === '?') &&
+        (nextCh === '\n' || nextCh === ' ' || nextCh === undefined)) {
+      typeTimer = setTimeout(typeNext, 500);
+    } else {
+      typeTimer = setTimeout(typeNext, 40);
+    }
+  }
+
+  typeTimer = setTimeout(typeNext, 0);
+}
+
+// 엔터 키: 타이핑 중이면 스킵, 아니면 continue 버튼 동작
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    if (!skipTyping()) {
+      if (typeof _continueHandler === 'function') {
+        _continueHandler();
+      }
+    }
+  }
+});
+
+// 다이얼로그 박스 클릭: 타이핑 중이면 스킵
+document.getElementById('dialogue-box').addEventListener('click', () => {
+  skipTyping();
+});
+
+function setSpeaker(name) {
+  document.getElementById('dialogue-speaker').textContent = name;
+}
+
+function setScene(title) {
+  document.getElementById('scene-header').textContent = title;
+}
+
+function showChoices(list) {
+  const el = document.getElementById('choices');
+  el.innerHTML = '';
+  document.getElementById('continue-btn').style.display = 'none';
+
+  list.forEach(c => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn' + (c.className ? ' ' + c.className : '');
+    btn.textContent = c.text;
+    btn.onclick = () => {
+      el.innerHTML = '';
+      c.fn();
+    };
+    el.appendChild(btn);
+  });
+}
+
+function showContinue(fn) {
+  const btn = document.getElementById('continue-btn');
+  btn.style.display = 'block';
+  _continueHandler = () => {
+    btn.style.display = 'none';
+    _continueHandler = null;
+    fn();
+  };
+}
+let _continueHandler = null;
+
+const SPRITES = {
+  gov: { colors: ['#1a3a5a','#2a5a8a','#c8c0a8','#8a8070','#e0d8c0'], pixels:[[0,0,1,1,1,1,0,0],[0,1,2,2,2,2,1,0],[0,1,2,3,3,2,1,0],[0,0,1,2,2,1,0,0],[0,1,1,1,1,1,1,0],[0,1,0,1,1,0,1,0],[0,1,0,1,1,0,1,0],[0,0,0,1,1,0,0,0]]},
+  lock: { colors: ['#1a3050','#3060a0','#c8d0e8','#8090a8','#f0e8d0'], pixels:[[0,0,1,1,1,1,0,0],[0,1,4,4,4,4,1,0],[0,1,4,2,2,4,1,0],[0,0,1,4,4,1,0,0],[0,1,1,3,3,1,1,0],[0,1,3,1,1,3,1,0],[0,1,3,1,1,3,1,0],[0,0,0,1,1,0,0,0]]},
+  veil: { colors: ['#3a1a5a','#7a4ab0','#f0d0f8','#c0a0d8','#f8e8d0'], pixels:[[0,0,1,1,1,1,0,0],[0,1,4,3,3,4,1,0],[0,1,3,2,2,3,1,0],[0,0,1,3,3,1,0,0],[0,1,1,1,1,1,1,0],[1,1,0,1,1,0,1,1],[0,1,0,1,1,0,1,0],[0,0,0,1,1,0,0,0]]},
+  patch: { colors: ['#2a1a0a','#6a4020','#d0b890','#907860','#f0e8d0'], pixels:[[0,0,1,1,1,1,0,0],[0,1,2,2,2,2,1,0],[0,1,2,4,4,2,1,0],[0,0,1,2,2,1,0,0],[0,1,3,1,1,3,1,0],[0,1,0,1,1,0,1,0],[0,1,0,1,1,0,1,0],[0,0,0,1,1,0,0,0]]},
+  player: { colors: ['#1a2a1a','#304830','#b0c8a0','#708060','#e8e0c8'], pixels:[[0,0,1,1,1,1,0,0],[0,1,4,4,4,4,1,0],[0,1,4,2,2,4,1,0],[0,0,1,4,4,1,0,0],[0,1,1,1,1,1,1,0],[0,1,0,1,1,0,1,0],[0,1,0,1,1,0,1,0],[0,0,0,1,1,0,0,0]]},
+  president: { colors: ['#4a0000','#8a1010','#e8c8a0','#b08060','#ffcccc'], pixels:[[0,0,1,1,1,1,0,0],[0,1,4,4,4,4,1,0],[0,1,4,3,3,4,1,0],[0,0,1,3,3,1,0,0],[0,1,2,2,2,2,1,0],[0,1,2,1,1,2,1,0],[0,1,2,1,1,2,1,0],[0,0,0,1,1,0,0,0]]}
+};
+
+function setSprites(list) {
+  const el = document.getElementById('sprite-area');
+  el.innerHTML = '';
+
+  list.forEach(([k, n]) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'char-sprite';
+
+    const c = document.createElement('canvas');
+    c.width = 48;
+    c.height = 64;
+    wrap.appendChild(c);
+
+    const label = document.createElement('div');
+    label.className = 'char-name';
+    label.textContent = n;
+    wrap.appendChild(label);
+
+    const s = SPRITES[k];
+    const ctx = c.getContext('2d');
+
+    if(s) {
+      s.pixels.forEach((row, y) => row.forEach((ci, x) => {
+        if(ci !== 0) {
+          ctx.fillStyle = s.colors[ci-1];
+          ctx.fillRect(x*6, y*6, 6, 6);
+        }
+      }));
+    }
+
+    el.appendChild(wrap);
+  });
+}
+
+function startGame() {
+  getAudioCtx();
+  // 부팅 화면 전까지 HUD/메인 숨김
+  document.getElementById('hud').style.display = 'none';
+  document.getElementById('main').style.display = 'none';
+  const overlay = document.getElementById('overlay');
+  overlay.style.opacity = '0';
+  setTimeout(() => {
+    overlay.style.display = 'none';
+
+    // 부팅 화면 표시
+    const boot = document.getElementById('boot-screen');
+    boot.style.display = 'flex';
+
+    const el = document.getElementById('boot-text');
+    el.textContent = '';
+
+    const lines = [
+      { text: '시스템 로딩 중...', color: '#70c070' },
+      { text: '요원 정보 : 001', color: '#608060' },
+      { text: '소속 : 테러리스트 특수부대', color: '#608060' },
+      { text: '반정부 행위 기록 : 없음', color: '#a05050' },
+      { text: '접속 인증 완료.', color: '#70c070' },
+    ];
+
+    const CHAR_SPEED = 40;   // ms per character
+    const LINE_GAP   = 900;  // 한 줄 타이핑 끝난 뒤 다음 줄 시작까지 대기
+
+    let cursor = 0;
+    lines.forEach(({ text, color }) => {
+      const startAt = cursor;
+      setTimeout(() => {
+        const span = document.createElement('span');
+        span.style.color = color;
+        span.style.display = 'block';
+        let i = 0;
+        const t = setInterval(() => {
+          if (i >= text.length) { clearInterval(t); return; }
+          span.textContent += text[i++];
+          playBeep();
+        }, CHAR_SPEED);
+        el.appendChild(span);
+      }, startAt);
+      cursor += text.length * CHAR_SPEED + LINE_GAP;
+    });
+
+    // 마지막 줄 타이핑 끝난 뒤 페이드아웃 후 게임 시작
+    const lastDelay = cursor + 400;
+    setTimeout(() => {
+      boot.style.transition = 'opacity 0.8s';
+      boot.style.opacity = '0';
+      setTimeout(() => {
+        boot.style.display = 'none';
+        boot.style.opacity = '1';
+        boot.style.transition = '';
+        document.getElementById('hud').style.display = 'flex';
+        document.getElementById('main').style.display = 'flex';
+        scene_intro1();
+      }, 800);
+    }, lastDelay);
+
+  }, 800);
+}
+
+/* -------------------------
+   DAY 전환 연출
+------------------------- */
+
+function showDay(n, cb) {
+  const main = document.getElementById('main');
+  const hud  = document.getElementById('hud');
+  main.style.visibility = 'hidden';
+  hud.style.visibility  = 'hidden';
+
+  const screen = document.createElement('div');
+  screen.style.cssText = `
+    position:fixed; inset:0; background:#0a0a0e;
+    display:flex; align-items:center; justify-content:center;
+    z-index:30; opacity:0; transition:opacity 0.6s;
+  `;
+
+  const txt = document.createElement('div');
+  txt.style.cssText = `
+    font-family:'VT323',monospace; font-size:52px;
+    color:#70c070; letter-spacing:8px;
+    text-shadow:0 0 24px rgba(70,180,70,0.4);
+  `;
+  screen.appendChild(txt);
+  document.body.appendChild(screen);
+
+  requestAnimationFrame(()=>{
+    screen.style.opacity = '1';
+    setTimeout(()=>{
+      const label = `DAY ${n}`;
+      let i = 0;
+      const t = setInterval(()=>{
+        if(i >= label.length){ clearInterval(t); return; }
+        txt.textContent += label[i++];
+        playBeep();
+      }, 80);
+
+      // 타이핑 끝난 뒤 1.8초 유지 → 페이드아웃
+      const typeDuration = label.length * 80 + 1800;
+      setTimeout(()=>{
+        screen.style.transition = 'opacity 0.8s';
+        screen.style.opacity = '0';
+        setTimeout(()=>{
+          screen.remove();
+          main.style.visibility = 'visible';
+          hud.style.visibility  = 'visible';
+          cb();
+        }, 800);
+      }, typeDuration);
+    }, 600);
+  });
+}
+
+
+
+function scene_intro1() {
+  setScene('// 정부 통신망 — 기밀 브리핑');
+  setSprites([['gov','정부 상층부']]);
+  setSpeaker('정부 상층부');
+
+  typeText(
+`안녕하십니까, 테러리스트 특수부대 소속 001 요원님.
+정부의 명령에 따라, 당신은 이제 초능력 특수 부대인 Project X에 편입됩니다.`,
+  ()=>showContinue(scene_intro2));
+}
+
+function scene_intro2() {
+  typeText(
+`Project X는 각자의 고유하고 강력한 초능력을 가진 이들이
+각종 테러와 음모로부터 세상을 지켜내기 위해
+여러 임무를 수행하는 특수부대입니다.`,
+  ()=>showContinue(scene_intro3));
+}
+
+function scene_intro3() {
+  typeText(
+`그들과 함께 활동하며 업무 전반을 같이 하십시오.
+팀에 완전히 융화되는 것이 이번 잠입 임무의 핵심입니다.`,
+  ()=>showContinue(scene_intro4));
+}
+
+function scene_intro4() {
+  typeText(
+`그러나 당신의 진짜 임무는
+팀원들이 배반적이고 부정확한 신념을 가지지 않는지
+감시하여 보고하는 것입니다.`,
+  ()=>showContinue(scene_intro5));
+}
+
+function scene_intro5() {
+  typeText(
+`이 세계의 안정을 위해,
+의심과 질문은 언제나 위험 요소로 간주됩니다.`,
+  ()=>showContinue(scene_intro6));
+}
+
+function scene_intro6() {
+  typeText(
+`명심하십시오, 001 요원.
+우리는 혁명을 필요로 하지 않습니다.`,
+  ()=>showContinue(()=>showDay(1, scene_meet1)));
+}
+
+function scene_meet1() {
+  setScene('// Project X 본부 — 첫 만남');
+  setSprites([['lock','Lock'],['patch','Patch'],['veil','Veil'],['player','[요원]']]);
+  setSpeaker('Lock');
+
+  typeText(
+`새로 배속된 신입 요원이군요. 전 현장 지휘를 맡은 Lock입니다.
+팀의 조율, 그리고 정부의 규정 준수를 최우선으로 삼고 있죠.`,
+  ()=>showContinue(scene_meet1b));
+}
+
+function scene_meet1b() {
+  setSpeaker('Lock');
+  typeText(
+`감정적인 판단보다는 매뉴얼을 따라주길 기대합니다.`,
+  ()=>showContinue(scene_meet2));
+}
+
+function scene_meet2() {
+  setSpeaker('Patch');
+  typeText(
+`하, 또 신입이야? 난 Patch.
+내 초능력은 기계와 장비를 완벽하게 통제하고 개조하는 거지.`,
+  ()=>showContinue(scene_meet2b));
+}
+
+function scene_meet2b() {
+  setSpeaker('Patch');
+  typeText(
+`폭탄이든 드론이든 서버든, 망가진 건 내가 고쳐.
+그러니까 현장에서 내 발목이나 잡지 마.`,
+  ()=>showContinue(scene_meet3));
+}
+
+function scene_meet3() {
+  setSpeaker('Veil');
+  typeText(
+`안녕! 난 Veil이야.
+다들 너무 딱딱하게 군다, 그치?`,
+  ()=>showContinue(scene_meet3b));
+}
+
+function scene_meet3b() {
+  setSpeaker('Veil');
+  typeText(
+`난 현장을 목격한 시민들의... 음, 기억을 다듬어 주는 능력을 써.
+피를 보는 건 질색이니까 우리 잘 지내보자!`,
+  ()=>showContinue(scene_meet4));
+}
+
+function scene_meet4() {
+  setSpeaker('SYSTEM');
+  typeText(
+`세 사람 모두 정부가 부여한 임무를 수행하고 있지만,
+묘하게도 서로를 완전히 신뢰하는 분위기는 아닙니다.
+
+당신은 오늘부터 이 팀 안에서
+감시자이자 동료라는 모순된 위치에 서게 됩니다.`,
+  ()=>showContinue(scene_alert));
+}
+
+function scene_alert() {
+  setScene('// 긴급 호출');
+  setSpeaker('SYSTEM');
+
+  typeText(
+`[ 경고 ]
+구역 4C 광장에 대규모 초능력 테러 발생.
+전 요원, 즉시 출동하라.`,
+  ()=>showContinue(scene_action1));
+}
+
+function scene_action1() {
+  setScene('// 구역 4C 광장 — 현장');
+  setSpeaker('SYSTEM');
+
+  typeText(
+`현장은 아수라장입니다.
+정체불명의 테러리스트들이 설치한 기이한 에너지 폭탄으로 인해
+광장 일부가 기괴하게 일그러져 있습니다.`,
+  ()=>showContinue(scene_action2));
+}
+
+function scene_action2() {
+  setSpeaker('SYSTEM');
+  typeText(
+`Lock이 차갑게 빛나는 키네틱 방벽을 전개해
+시민들에게 쏟아지는 잔해를 막아냅니다.`,
+  ()=>showContinue(scene_action2b));
+}
+
+function scene_action2b() {
+  setSpeaker('SYSTEM');
+  typeText(
+`Patch는 허공에 띄운 장비들을 초능력으로 통제하며
+미친 듯이 폭탄의 해체를 시도하고 있습니다.`,
+  ()=>showContinue(scene_action3));
+}
+
+function scene_action3() {
+  setSpeaker('SYSTEM');
+  typeText(
+`Veil은 공포에 질린 시민들에게 다가갑니다.
+그녀의 손에서 흘러나오는 부드러운 빛이 사람들의 이마에 닿자,
+그들의 눈동자가 풀리며 방금 전 테러의 끔찍한 기억이 지워집니다.`,
+  ()=>showContinue(scene_action4));
+}
+
+function scene_action4() {
+  setSpeaker('SYSTEM');
+  typeText(
+`그 순간, 당신은 폭탄 주변의 공기가 잠시 깨진 유리처럼 뒤틀리는 것을 봅니다.
+
+...저건 단순한 폭발 장치의 반응이라고 보기엔,
+너무나도 '이상한' 균열이었습니다.`,
+  ()=>showContinue(scene_action_choice));
+}
+
+function scene_action_choice() {
+  setSpeaker('Lock');
+  typeText(
+`신입! 멍하니 있지 말고 행동하십시오!
+저 테러 장치의 동력을 끊어야 합니다!`,
+  ()=>showChoices([
+    {
+      text: '무기를 들어 폭탄 주변 적들을 직접 타격해 제압한다.',
+      fn: ()=>{
+        changeStat('L', -5);
+        setSpeaker('SYSTEM');
+        typeText(
+`팀원들의 능력과 당신의 합류로 상황이 간신히 안정되었습니다.`,
+        ()=>showContinue(()=>{
+          setSpeaker('Lock');
+          typeText(
+`적의 제압보다 문제 해결이 우선입니다. 다음엔 신중하게 판단하십시오.`,
+          ()=>showContinue(scene_night1));
+        }));
+      }
+    },
+    {
+      text: 'Patch 옆에 붙어 장치의 구조를 함께 분석하며 해체를 돕는다.',
+      fn: ()=>{
+        changeStats([{key:'P',delta:15},{key:'gov',delta:5}]);
+        G.flags.sawPatchLog = true;
+        setSpeaker('SYSTEM');
+        typeText(
+`팀원들의 능력과 당신의 합류로 상황이 간신히 안정되었습니다.`,
+        ()=>showContinue(()=>{
+          setSpeaker('Patch');
+          typeText(
+`오호, 기계 좀 만질 줄 아네? 이 폭탄... 구조가 뭔가 이상하긴 한데, 일단 막았으니 됐어.`,
+          ()=>showContinue(scene_night1));
+        }));
+      }
+    }
+  ]));
+}
+
+function scene_night1() {
+  setScene('// 정기 보고서 — 1화');
+  setSprites([['player','[요원]']]);
+  document.getElementById('report-ui').style.display='flex';
+  setSpeaker('SYSTEM');
+
+  typeText(
+`오늘의 현장 기록을 전송하십시오.`,
+  ()=>showChoices([
+    {
+      text: '사실 보고: "폭발물의 에너지 구조 및 흐름이 기존 테러 사례와 다름. 추가 분석 요망."',
+      fn: ()=>{
+        document.getElementById('report-ui').style.display='none';
+        changeStat('gov', 20);
+        showContinue(scene_ep2_start);
+      }
+    },
+    {
+      text: '거짓 보고: "대규모 폭발 테러를 성공적으로 제압함. 이상 없음."',
+      fn: ()=>{
+        document.getElementById('report-ui').style.display='none';
+        changeStat('gov', -10);
+        showContinue(scene_ep2_start);
+      }
+    }
+  ]));
+}
+
+/* -------------------------
+   2화 — 지워진 목격자
+------------------------- */
+
+function scene_ep2_start() {
+  setScene('// 제2화 — 지워진 목격자');
+  setSprites([['veil','Veil'],['player','[요원]']]);
+  setSpeaker('SYSTEM');
+
+  typeText(
+`테러 진압 직후 구역 4C 뒷골목.
+잔해 속에서 덜덜 떨고 있는 시민 한 명을 발견했습니다.`,
+  ()=>showContinue(scene_ep2_veil));
+}
+
+function scene_ep2_veil() {
+  setSpeaker('Veil');
+  typeText(
+`신입, 저 아저씨가 이상한 소리를 해.
+폭탄이 터진 게 아니라... 세상 자체가 찢어진 것 같았대.
+
+내가 규정대로 즉시 기억을 지울까,
+아니면 네가 진술을 더 들어볼래?`,
+  ()=>showChoices([
+    {
+      text: '매뉴얼대로 즉시 인지 수정을 지시한다.',
+      fn: ep2_process
+    },
+    {
+      text: '시민의 진술을 더 자세히 들어본다.',
+      fn: ep2_investigate
+    }
+  ]));
+}
+
+function ep2_process() {
+  changeStat('V', -5);
+  changeStat('gov', -5);
+
+  setSpeaker('SYSTEM');
+  typeText(
+`Veil이 씁쓸한 표정으로 부드러운 빛을 뿜어내어
+시민의 기억을 완전히 지워버렸습니다.
+
+남은 것은 설명할 수 없는 공포의 잔여감뿐입니다.`,
+  ()=>showContinue(scene_ep2_night_forced));
+}
+
+function ep2_investigate() {
+  changeStat('V', 15);
+  changeStat('gov', 10);
+  G.flags.heardWitnessTruth = true;
+
+  setSpeaker('시민 [목격자]');
+  typeText(
+`분명히 봤어요...
+빛이 번쩍하더니 허공이 모자이크처럼 깨지고,
+그 틈 너머로 잿빛의 황폐한 땅이 보였다고요!
+
+여긴 가짜야... 여긴 뭔가 잘못됐어!`,
+  ()=>showContinue(scene_ep2_followup));
+}
+
+function scene_ep2_followup() {
+  setSpeaker('Veil');
+  typeText(
+`...이상하네.
+보통은 다들 "괴물"이나 "폭발" 같은 식으로 기억이 뒤틀리는데,
+저 사람은 너무 구체적으로 말했어.
+
+마치 진짜 본 걸 그대로 말하는 것처럼.`,
+  ()=>showContinue(scene_ep2_night));
+}
+
+function scene_ep2_night_forced() {
+  setScene('// 정기 보고서 — 2화');
+  document.getElementById('report-ui').style.display='flex';
+  setSpeaker('SYSTEM');
+
+  typeText(
+`오늘의 현장 기록을 전송하십시오.`,
+  ()=>showChoices([
+    {
+      text: '사실 보고: "목격자 인지 수정 처리 완료. 현장 복귀 시 특이사항 없음."',
+      fn: ()=>{
+        document.getElementById('report-ui').style.display='none';
+        showContinue(scene_ep3_start);
+      }
+    }
+  ]));
+}
+
+function scene_ep2_night() {
+  setScene('// 정기 보고서 — 2화');
+  document.getElementById('report-ui').style.display='flex';
+  setSpeaker('SYSTEM');
+
+  typeText(
+`오늘의 현장 기록을 전송하십시오.`,
+  ()=>showChoices([
+    {
+      text: '사실 보고: "목격자가 테러라고 보기 어려운 비현실적 현상을 구체적으로 진술함. 검토 필요."',
+      fn: ()=>{
+        document.getElementById('report-ui').style.display='none';
+        changeStat('gov', 20);
+        showContinue(scene_ep3_start);
+      }
+    },
+    {
+      text: '거짓 보고: "목격자가 충격으로 인해 횡설수설함. 특이사항 없음."',
+      fn: ()=>{
+        document.getElementById('report-ui').style.display='none';
+        changeStat('gov', -15);
+        showContinue(scene_ep3_start);
+      }
+    }
+  ]));
+}
+
+/* -------------------------
+   3화 — Patch / 3.5화 — Lock
+------------------------- */
+
+function scene_ep3_start() {
+  setScene('// 제3화 — 기이한 여파');
+  setSprites([['patch','Patch'],['player','[요원]']]);
+  setSpeaker('Patch');
+
+  let extra = G.flags.sawPatchLog
+    ? `\n...어제 그 폭탄, 분명 폭발물 반응이 아니었어. 마치 시스템 보정 로그처럼 움직였다고.`
+    : '';
+
+  typeText(
+`큭... 망할, 폭탄 해체할 때 에너지 반발력이 셌나.
+(현장을 수습하던 Patch가 다리를 절뚝거리며 숨을 몰아쉽니다.)${extra}`,
+  ()=>showContinue(scene_ep3_choice));
+}
+
+function scene_ep3_choice() {
+  setSpeaker('SYSTEM');
+  typeText(
+`Patch가 팀원들 몰래 부상을 숨기려 합니다.`,
+  ()=>showChoices([
+    {
+      text: '"Patch, 잔해 정리는 내가 맡을 테니 좀 쉬어."',
+      fn: ()=>{
+        changeStat('P', 15);
+        scene_ep3_res('Patch', `...쳇, 눈치 하나는 빠르네.
+너, 방금 건 다른 녀석들한테 비밀이다.`);
+      }
+    },
+    {
+      text: '"테러범들이 언제 다시 올지 몰라. 지금은 대열 유지가 먼저야."',
+      fn: ()=>{
+        changeStats([{key:'P',delta:-10},{key:'gov',delta:-10}]);
+        scene_ep3_res('Patch', `피도 눈물도 없는 정부의 훌륭한 사냥개 납셨군.
+알았다고.`);
+      }
+    }
+  ]));
+}
+
+function scene_ep3_res(name, msg) {
+  setSpeaker(name);
+  typeText(msg, ()=>showContinue(scene_ep3_5_start));
+}
+
+function scene_ep3_5_start() {
+  setScene('// 돌발 상황 — 사무실의 서류');
+  setSprites([['player','[요원]']]);
+  setSpeaker('SYSTEM');
+
+  typeText(
+`본부 복귀 후.
+Lock이 긴급 통신을 받으러 자리를 비운 사이,
+그의 책상 위에 당신에 대한 [인사 평가서]가 놓여 있는 것을 발견했습니다.`,
+  ()=>showContinue(scene_ep3_5_choice));
+}
+
+function scene_ep3_5_choice() {
+  setSpeaker('SYSTEM');
+  typeText(
+`아무도 보는 사람은 없습니다.`,
+  ()=>showChoices([
+    {
+      text: '평가서를 슬쩍 펼쳐보고, 내 항목을 조금 유리하게 수정해둔다.',
+      fn: ()=>{
+        changeStats([{key:'L',delta:-3},{key:'gov',delta:10}]);
+        scene_ep3_5_res('Lock', `(돌아온 후) 흠... 당신 평가가 꽤 좋게 적혀 있었군요.
+내 기억력이 예전 같지 않나 봅니다.`);
+      }
+    },
+    {
+      text: '평가서에 손대지 않고, 흩어진 서류를 조용히 정리해둔다.',
+      fn: ()=>{
+        changeStats([{key:'L',delta:5},{key:'gov',delta:-5}]);
+        scene_ep3_5_res('Lock', `(돌아온 후) 자리를 비운 사이 서류를 정리해뒀군요.
+훌륭한 태도입니다.`);
+      }
+    }
+  ]));
+}
+
+function scene_ep3_5_res(name, msg) {
+  setSprites([['lock','Lock']]);
+  setSpeaker(name);
+  typeText(msg, ()=>showContinue(()=>showDay(2, scene_ep3_6_start)));
+}
+
+/* -------------------------
+   3.6화 — Lock 신뢰 보강
+------------------------- */
+
+function scene_ep3_6_start() {
+  setScene('// 추가 브리핑 — 규정과 선택');
+  setSprites([['lock','Lock'],['player','[요원]']]);
+  setSpeaker('SYSTEM');
+
+  typeText(
+`야간 점검 도중, 본부 외곽 감시 드론 하나가 오작동을 일으켜
+민간 거주 구역을 향해 추락 중이라는 경고가 울립니다.
+
+Patch는 다른 구역 수리 중이고, Veil은 감정 처리실에 묶여 있습니다.
+지금 현장에 갈 수 있는 건 당신과 Lock뿐입니다.`,
+  ()=>showContinue(scene_ep3_6_brief));
+}
+
+function scene_ep3_6_brief() {
+  setSpeaker('Lock');
+  typeText(
+`드론이 떨어지면 시민들이 다칠 수 있습니다.
+하지만 중앙 통제실은 민간 접근 금지 규정을 이유로
+해당 구역 진입을 승인하지 않았습니다.
+
+...신입, 당신이라면 어떻게 하겠습니까?`,
+  ()=>showChoices([
+    {
+      text: '규정 위반을 감수하고, Lock과 함께 현장으로 뛰어간다.',
+      fn: ()=>{
+        changeStats([{key:'L',delta:15},{key:'gov',delta:15}]);
+        scene_ep3_6_rescue();
+      }
+    },
+    {
+      text: '중앙 통제실에 승인 요청을 다시 넣고 대기한다.',
+      fn: ()=>{
+        changeStats([{key:'L',delta:-5},{key:'gov',delta:-10}]);
+        scene_ep3_6_wait();
+      }
+    },
+    {
+      text: '내가 먼저 우회로로 진입해 드론을 붙잡고, Lock에게 시민 통제를 맡긴다.',
+      fn: ()=>{
+        changeStats([{key:'L',delta:10},{key:'gov',delta:5}]);
+        scene_ep3_6_split();
+      }
+    }
+  ]));
+}
+
+function scene_ep3_6_rescue() {
+  setSpeaker('Lock');
+  typeText(
+`...좋은 판단입니다.
+규정은 사람을 지키기 위해 존재해야지,
+사람을 버리기 위한 방패가 되어선 안 되니까요.
+
+당신, 생각보다 믿을 만하군요.`,
+  ()=>{ saveCheckpoint(); showContinue(()=>scene_ep3_6_night('violated')); });
+}
+
+function scene_ep3_6_wait() {
+  setSpeaker('Lock');
+  typeText(
+`...틀린 판단은 아닙니다.
+하지만 승인 대기 중에 시민들이 다쳤다면,
+그 규정은 대체 누구를 위한 것이었을까요.
+
+가끔은 너무 올바른 선택이 가장 비겁할 때도 있습니다.`,
+  ()=>{ saveCheckpoint(); showContinue(()=>scene_ep3_6_night('waited')); });
+}
+
+function scene_ep3_6_split() {
+  setSpeaker('Lock');
+  typeText(
+`혼자 우회 진입을 감행하겠다고요?
+무모하지만... 시민 피해를 줄이기엔 가장 빠른 수였군요.
+
+좋습니다. 이번만큼은 당신 판단을 믿어보죠.`,
+  ()=>{ saveCheckpoint(); showContinue(()=>scene_ep3_6_night('split')); });
+}
+
+/* -------------------------
+   3.6화 정기 보고서
+------------------------- */
+
+function scene_ep3_6_night(method) {
+  setScene('// 정기 보고서 — 3화');
+  setSprites([['player','[요원]']]);
+  document.getElementById('report-ui').style.display = 'flex';
+  setSpeaker('SYSTEM');
+
+  const goNext = () => {
+    document.getElementById('report-ui').style.display = 'none';
+    showContinue(scene_ep3_7_start);
+  };
+
+  typeText(
+`오늘의 현장 기록을 전송하십시오.`,
+  ()=>{
+    if(method === 'violated') {
+      showChoices([
+        {
+          text: '사실 보고: "승인 없이 민간 구역에 진입하여 드론 추락을 저지함. 규정 위반 인정."',
+          fn: ()=>{ changeStat('gov', 20); goNext(); }
+        },
+        {
+          text: '거짓 보고: "통제실 승인 하에 드론 추락을 방지함. 인명 피해 없음."',
+          fn: ()=>{ changeStat('gov', -10); goNext(); }
+        }
+      ]);
+    } else if(method === 'waited') {
+      showChoices([
+        {
+          text: '사실 보고: "통제실 승인 대기 중 드론이 추락. 인근 시민 경상. 규정 준수."',
+          fn: ()=>{ changeStat('gov', -5); goNext(); }
+        }
+      ]);
+    } else {
+      showChoices([
+        {
+          text: '사실 보고: "단독으로 비승인 구역에 우회 진입하여 드론을 확보함. 규정 위반 인정."',
+          fn: ()=>{ changeStat('gov', 15); goNext(); }
+        },
+        {
+          text: '거짓 보고: "통제실 승인 하에 드론 추락을 방지함. 인명 피해 없음."',
+          fn: ()=>{ changeStat('gov', -10); goNext(); }
+        }
+      ]);
+    }
+  });
+}
+
+
+/* -------------------------
+   3.7화 — 감정 누출 사건
+------------------------- */
+
+function scene_ep3_7_start() {
+  setScene('// 돌발 임무 — 감정 누출 사건');
+  setSprites([['veil','Veil'],['lock','Lock'],['player','[요원]']]);
+  setSpeaker('SYSTEM');
+
+  typeText(
+`본부 하층 보관 구역.
+Veil이 처리했던 시민들의 감정 잔여가 예기치 않게 누출되어,
+구역 전체에 극심한 공포와 불안이 퍼지고 있습니다.`,
+  ()=>showContinue(scene_ep3_7_brief));
+}
+
+function scene_ep3_7_brief() {
+  setSpeaker('Lock');
+  typeText(
+`감정 오염 확산 전에 진정시켜야 합니다.
+Veil의 상태도 좋지 않아 보여요.
+
+신입, 어떻게 대응하겠습니까?`,
+  ()=>showChoices([
+    {
+      text: 'Veil 곁에 남아, 감정이 더 쏟아지지 않도록 직접 붙잡아준다.',
+      fn: ()=>{
+        changeStats([{key:'V',delta:15},{key:'L',delta:-5}]);
+        scene_ep3_7_rescue();
+      }
+    },
+    {
+      text: 'Lock의 지시에 따라 구역을 봉쇄하고 격리 처리한다.',
+      fn: ()=>{
+        changeStats([{key:'L',delta:10},{key:'V',delta:-10}]);
+        scene_ep3_7_lock();
+      }
+    },
+    {
+      text: 'Veil에게 숨 돌릴 시간을 주고, 내가 잔여 감정 장치를 대신 정리한다.',
+      fn: ()=>{
+        changeStats([{key:'V',delta:10},{key:'L',delta:-5}]);
+        scene_ep3_7_balance();
+      }
+    }
+  ]));
+}
+
+function scene_ep3_7_rescue() {
+  setSpeaker('Veil');
+  typeText(
+`...하아, 고마워.
+네가 옆에 있으니까 감정이 덜 쏟아져 들어와.
+
+나, 방금 조금 살 것 같았어.`,
+  ()=>showContinue(scene_ep4_start));
+}
+
+function scene_ep3_7_lock() {
+  setSpeaker('Veil');
+  typeText(
+`응... 맞아. 규정대로 해야지.
+
+근데 이상하다.
+왜 이렇게까지 숨이 막히지...`,
+  ()=>showContinue(scene_ep4_start));
+}
+
+function scene_ep3_7_balance() {
+  setSpeaker('Veil');
+  typeText(
+`네가 대신 맡아준 거야?
+...그런 식으로까지 배려받을 줄은 몰랐네.
+
+조금만 쉬면 다시 움직일 수 있을 것 같아.`,
+  ()=>showContinue(scene_ep4_start));
+}
+
+/* -------------------------
+   4화 — Veil
+------------------------- */
+
+function scene_ep4_start() {
+  setScene('// 제4화 — 감정의 잔여물');
+  setSprites([['veil','Veil'],['player','[요원]']]);
+  setSpeaker('Veil');
+
+  typeText(
+`(심야의 본부 휴게실. Veil이 몸을 웅크린 채 떨고 있습니다.)
+
+낮에 시민의 기억을 지울 때마다...
+그들의 잃어버린 감정이 나한테 쏟아지는 것 같아.
+
+무서워.`,
+  ()=>showContinue(scene_ep4_choice));
+}
+
+function scene_ep4_choice() {
+  setSpeaker('SYSTEM');
+  typeText(
+`Veil이 죄책감에 무너지고 있습니다.`,
+  ()=>showChoices([
+    {
+      text: '"나도 가끔 이 일이 맞나 싶어. 잠들 때까지 옆에 있어 줄까?"',
+      fn: ()=>{
+        changeStat('V', 20);
+        G.flags.sawVeilBreak = true;
+        scene_ep4_res('Veil', `고마워...
+다들 기계처럼 일만 해서 숨막혔는데,
+네가 있어서 다행이야.`);
+      }
+    },
+    {
+      text: '"우린 세상을 지키는 요원이야. 사적인 감상에 젖는 건 위험해."',
+      fn: ()=>{
+        changeStats([{key:'V',delta:-15},{key:'gov',delta:-10}]);
+        scene_ep4_res('Veil', `...맞아.
+내가 바보 같은 소리를 했네.
+못 들은 걸로 해줘.`);
+      }
+    }
+  ]));
+}
+
+function scene_ep4_res(name, msg) {
+  setSpeaker(name);
+  typeText(msg, ()=>showContinue(scene_ep4_night));
+}
+
+function scene_ep4_night() {
+  setScene('// 정기 보고서 — 4화');
+  setSprites([['player','[요원]']]);
+  document.getElementById('report-ui').style.display='flex';
+  setSpeaker('SYSTEM');
+
+  typeText(
+`오늘의 현장 기록을 전송하십시오.`,
+  ()=>showChoices([
+    {
+      text: '사실 보고: "팀원 Veil의 심리 상태 불안정. 임무 수행 중 감정 동요 및 자기 회의 발언 관찰됨."',
+      fn: ()=>{
+        document.getElementById('report-ui').style.display='none';
+        changeStat('gov', 20);
+        showContinue(scene_ep4_5_start);
+      }
+    },
+    {
+      text: '거짓 보고: "팀원 상태 이상 없음. 전원 정상 컨디션 유지 중."',
+      fn: ()=>{
+        document.getElementById('report-ui').style.display='none';
+        changeStat('gov', -15);
+        showContinue(scene_ep4_5_start);
+      }
+    }
+  ]));
+}
+
+/* -------------------------
+   4.5화 — Lock 신뢰도 강화 사건
+------------------------- */
+
+function scene_ep4_5_start() {
+  setScene('// 4.5화 — 밤의 순찰');
+  setSprites([['lock','Lock'],['player','[요원]']]);
+  setSpeaker('SYSTEM');
+
+  typeText(
+`Veil과의 대화가 끝난 뒤, 당신은 쉽게 잠들지 못했습니다.
+
+이 팀의 사람들은 각자의 방식으로 무언가를 짊어지고 있습니다.
+Lock도, Patch도, Veil도.
+
+그리고 그 밤, 야간 순찰 명단에 당신과 Lock의 이름이 나란히 적혀 있었습니다.`,
+  ()=>showContinue(scene_ep4_5_talk));
+}
+
+function scene_ep4_5_talk() {
+  setSpeaker('Lock');
+  typeText(
+`(야간 순찰 중 두 사람만 남은 복도. 불빛이 희미하고 발소리만 들립니다.)
+
+...신입, 잠깐 물어봐도 됩니까.
+
+이 팀에 들어온 건 자원한 겁니까, 아니면 발령받은 겁니까?`,
+  ()=>showChoices([
+    {
+      text: '"솔직히 말하면 발령이에요. 하지만 나쁘지 않습니다."',
+      fn: ()=>{
+        changeStat('L', 12);
+        scene_ep4_5_res_a();
+      }
+    },
+    {
+      text: '"자원했습니다. 이런 일이 맞는 것 같아서요."',
+      fn: ()=>{
+        changeStat('L', 3);
+        scene_ep4_5_res_b();
+      }
+    },
+    {
+      text: '"왜 갑자기 그런 걸 물어요?"',
+      fn: ()=>{
+        changeStat('L', -5);
+        scene_ep4_5_res_c();
+      }
+    }
+  ]));
+}
+
+function scene_ep4_5_res_a() {
+  setSpeaker('Lock');
+  typeText(
+`...정직하군요.
+발령이라도 주어진 자리에서 최선을 다하는 것—
+그게 제가 생각하는 요원의 자세입니다.
+
+당신, 생각보다 괜찮은 사람이군요.`,
+  ()=>showContinue(()=>showDay(3, scene_ep5_start)));
+}
+
+function scene_ep4_5_res_b() {
+  setSpeaker('Lock');
+  typeText(
+`...그렇습니까.
+포장이 느껴지긴 하지만,
+그 정도면 충분합니다.
+
+어차피 이 자리에서 누가 진심인지는 시간이 말해주니까요.`,
+  ()=>showContinue(()=>showDay(3, scene_ep5_start)));
+}
+
+function scene_ep4_5_res_c() {
+  setSpeaker('Lock');
+  typeText(
+`...딱히 깊은 이유는 없습니다.
+그냥 같이 일하는 사람이 어떤 마음으로 여기 있는지
+궁금했을 뿐이에요.
+
+대답 안 해도 됩니다.`,
+  ()=>showContinue(()=>showDay(3, scene_ep5_start)));
+}
+
+/* -------------------------
+   5화 — 서버 해킹
+------------------------- */
+
+function scene_ep5_start() {
+  setScene('// 제5화 — 기밀 정보 유출');
+  setSprites([['lock','Lock'],['player','[요원]']]);
+  setSpeaker('Lock');
+
+  typeText(
+`중앙 정보국 서버가 해킹당했습니다.
+1급 기밀 데이터가 외부로 노출되고 있습니다.
+
+001 요원, 백업을 받아 즉시 모든 데이터를 영구 소거하십시오.`,
+  ()=>showContinue(scene_ep5_mid));
+}
+
+function scene_ep5_mid() {
+  setSpeaker('SYSTEM');
+  typeText(
+`삭제 중인 로그 사이로 이상한 파일명이 스쳐 지나갑니다.
+
+[ CATASTROPHE / SIMULATION / MEMORY CONTROL ]
+[ 폐쇄 구역 7A - 출입 좌표 ]
+
+이상하게도, 이 파일들은 '테러 대응' 카테고리가 아닙니다.`,
+  ()=>showContinue(scene_ep5_choice));
+}
+
+function scene_ep5_choice() {
+  setSpeaker('SYSTEM');
+  typeText(
+`당신은 복구 불가능하게 삭제되고 있는 데이터 더미 속에서
+수상한 암호화 파일을 발견합니다.`,
+  ()=>showChoices([
+    {
+      text: 'Lock의 명령대로 모든 파일을 완전히 삭제한다.\n(정보 보안 원칙대로 군더더기 없이 처리한다.)',
+      fn: ()=>{
+        changeStats([{key:'gov',delta:-15}]);
+        G.flags.hasBackup = false;
+        scene_ep5_res('Lock', `군더더기 없는 처리군요.
+수고했습니다.`);
+      }
+    },
+    {
+      text: 'Lock의 눈을 피해 핵심 좌표 파일만 개인 단말기에 몰래 백업한다.\n(삭제하기엔 뭔가 걸리는 파일이다.)',
+      fn: ()=>{
+        changeStats([{key:'L',delta:-5},{key:'gov',delta:15}]);
+        G.flags.hasBackup = true;
+        scene_ep5_res('Lock', `...처리 시간이 조금 길었군요.
+무사히 끝났습니까?
+
+(Lock이 당신을 유심히 쳐다봅니다.)`);
+      }
+    }
+  ]));
+}
+
+function scene_ep5_res(name, msg) {
+  setSpeaker(name);
+  typeText(msg, ()=>showContinue(()=>{
+    if(G.flags.hasBackup) {
+      scene_ep5_backup_night();
+    } else {
+      scene_ep5_5_start();
+    }
+  }));
+}
+
+/* -------------------------
+   5화 — 백업 파일 야간 열람
+------------------------- */
+
+const BACKUP_DOCS = [
+  {
+    title: '문서 1 — 시간 불연속 오류 (EER-021)',
+    pages: [
+      `환경 이상 현상 처리 기록서
+문서 번호: EER-021  |  분류 등급: 내부 열람 제한
+기록 구역: 제3 생활권역 / 남부 주거 블록
+오류 코드: TDS (Temporal Discontinuity Shift)
+기록 시각: 22:14:08`,
+      `현상 개요
+
+제3 생활권역 내 복수 개체로부터 시간 체감과 외부 계측 시간 사이의 불일치가 보고되었다. 일부 개체는 짧은 이동 이후 과도한 시간 경과를 인지하였으며, 반대로 장시간 활동 이후 실측상 경과 시간이 비정상적으로 짧게 확인되었다.
+
+본 현상은 국소 시간축 정렬 실패 혹은 주변 이벤트 압축 처리 중 발생한 불연속 현상으로 판단된다.`,
+      `관측 내용
+
+* 개체 04-A: "잠깐 눈 돌린 것 같은데 해가 졌다"고 진술
+* 개체 11-C: 동일 구간 이동 후 시계 기준 17분 손실 확인
+* 개체 08-F: 일과 종료 후 당일 활동 기억 일부 누락
+* 동일 시간대, 권역 내 공공 시계 3기에서 4분 12초 오차 발생`,
+      `영향 범위
+
+* 남부 주거 블록 2~4구역
+* 생활 루틴 기반 개체 17명
+* 감정 변동 민감군 5명`,
+      `조치 내용
+
+1. 국소 시간축 재정렬 시행
+2. 해당 구역 내 외부 노출형 시계 오차 일괄 보정
+3. 관련 개체의 피로감·착각·집중 저하로 인한 체감 왜곡으로 인식 유도
+4. 동일 시간대 행동 로그 일부 압축 및 중복 구간 삭제`,
+      `후속 처리
+
+* 재발 방지를 위해 야간 전환 이벤트 시퀀스 간격 조정
+* 기억 잔향 발생 가능성 낮음
+* 직접 인지 개체에 대한 개별 개입은 불필요 판단`,
+      `비고
+
+체감 시간 왜곡 자체보다, "시간이 비어 있었다"는 표현을 사용한 개체의 진술 패턴이 문제될 수 있음.
+동일 표현 반복 발생 시 관측 필요.`
+    ]
+  },
+  {
+    title: '문서 2 — 구역 반복 오류 (EER-034)',
+    pages: [
+      `환경 이상 현상 처리 기록서
+문서 번호: EER-034  |  분류 등급: 내부 열람 제한
+기록 구역: 제2 이동권역 / 동부 연결 통로
+오류 코드: SRL (Spatial Recursion Loop)
+기록 시각: 19:42:51`,
+      `현상 개요
+
+제2 이동권역 동부 연결 통로에서 동일 구간이 반복 관측되는 공간 재귀 현상이 발생하였다.
+일부 개체는 통로를 정상적으로 이동하고 있음에도 불구하고 동일한 표지판, 동일한 조명 깜빡임, 동일한 벽면 균열을 반복적으로 목격한 것으로 보고했다.
+
+본 현상은 공간 연결 경로 재배치 지연 및 임시 우회 구조 삽입 실패에 따른 것으로 추정된다.`,
+      `관측 내용
+
+* 개체 03-D: "분명 앞으로 걸었는데 같은 곳이 계속 나왔다"고 진술
+* 개체 12-B: 출구 접근 시도 4회 실패 후 원위치 복귀
+* 감시 기록상 동일 통로 구간이 3회 연속 중첩 렌더링됨
+* 비핵심 개체 다수는 해당 현상 비인지 상태 유지`,
+      `영향 범위
+
+* 동부 연결 통로 C-17 ~ C-19
+* 이동 중 개체 6명
+* 시야 민감군 2명`,
+      `조치 내용
+
+1. 공간 연결 노드 강제 재설정
+2. 통로 내 조명 패턴 및 표지판 텍스처 일부 수정
+3. 접근 개체 동선 분산 이벤트 삽입
+4. 해당 구간 진입 전 경미한 방향 혼란 유도 후 우회 경로 선택률 상승 처리`,
+      `후속 처리
+
+* 반복 구간에 대한 기억 정착 가능성 중간 수준
+* 직접적 공포 반응보다는 "이상한 기분"으로 남도록 조정 완료
+* 동일 통로 접근 로그 48시간 추가 관찰`,
+      `비고
+
+동일 현상은 구조 오류보다 개체가 "공간이 닫혀 있다"고 해석할 때 위험도가 상승한다.
+이 표현 사용 개체는 후속 관찰 대상으로 분류할 것.`
+    ]
+  },
+  {
+    title: '문서 3 — 기억 잔향 오류 (EER-041)',
+    pages: [
+      `환경 이상 현상 처리 기록서
+문서 번호: EER-041  |  분류 등급: 내부 열람 제한
+기록 구역: 제1 생활권역 / 중앙 집단 구역
+오류 코드: MRE (Memory Residual Echo)
+기록 시각: 01:08:33`,
+      `현상 개요
+
+삭제 혹은 무효 처리된 사건에 대한 기억 흔적이 복수 개체에게 잔존하는 현상이 확인되었다.
+해당 개체들은 실제 기록상 존재하지 않는 대화, 장소 방문, 특정 인물과의 접촉 등을 "분명히 있었던 일"로 진술하였다.
+
+본 현상은 이전 시퀀스 정리 이후 감정 잔재가 완전히 제거되지 못한 경우에 발생하는 저강도 기억 반향으로 분류된다.`,
+      `관측 내용
+
+* 개체 07-E: "예전에 여기서 같은 대화를 한 적 있다"고 반복 진술
+* 개체 05-A, 09-C: 존재 기록이 없는 인물에 대해 유사한 묘사 제공
+* 개체 02-F: 삭제 처리된 사건과 일치하는 감정 반응 보임
+* 동일 집단 내 4명 이상이 비실재 사건에 대해 부분적으로 일치하는 기억 보유`,
+      `영향 범위
+
+* 중앙 집단 구역 내 관계 밀집군
+* 감정 동기화율 상위 개체 8명
+* 주변 연결망 확산 가능성 있음`,
+      `조치 내용
+
+1. 관련 사건군의 표면 정보 재구성
+2. 개체별 기억 연결 강도 약화 처리
+3. 대체 가능한 일상 이벤트 삽입으로 기억 경로 덮어쓰기
+4. 특정 인물/장소에 대한 주의 분산 유도`,
+      `후속 처리
+
+* 감정 기반 기억은 구조적 삭제보다 재부상 가능성 높음
+* 집단 내 반복 언급 발생 시 개별 보정보다 관계 분리 우선
+* 강제 초기화는 정서 불안정 위험으로 인해 보류`,
+      `비고
+
+사실 여부와 무관하게 개체가 "잃어버린 무언가가 있다"고 확신하는 순간
+기억 잔향은 단순 오류가 아니라 구조 균열로 전이될 수 있음.`
+    ]
+  },
+  {
+    title: '문서 4 — 환경 텍스처 결손 오류 (EER-052)',
+    pages: [
+      `환경 이상 현상 처리 기록서
+문서 번호: EER-052  |  분류 등급: 내부 열람 제한
+기록 구역: 외곽 관측권역 / 북서 경계면
+오류 코드: ETV (Environmental Texture Void)
+기록 시각: 17:56:19`,
+      `현상 개요
+
+외곽 관측권역 북서 경계면에서 환경 표면 데이터 일부가 정상적으로 출력되지 않는 결손 현상이 발생하였다.
+해당 구역에서는 원거리 구조물의 외형 붕괴, 하늘 경계면의 불연속, 건물 외벽 일부의 시각적 공백이 단속적으로 관측되었다.
+
+본 현상은 원거리 렌더링 우선순위 저하 및 경계면 자원 할당 실패와 관련된 것으로 판단된다.`,
+      `관측 내용
+
+* 개체 10-B: "멀리 있는 건물이 잠깐 접힌 것처럼 보였다"고 진술
+* 개체 06-D: 하늘 경계면에서 색상 분리 현상 목격
+* 감시 기록상 북서 방향 시야 프레임 2.3초간 표면 데이터 손실 확인
+* 일반 개체 대다수는 주시 지속 시간 부족으로 비인지 상태 유지`,
+      `영향 범위
+
+* 북서 경계면 시야 노출 구간
+* 장거리 관측 습관 보유 개체 3명
+* 고정 시선 유지 개체 1명`,
+      `조치 내용
+
+1. 원거리 환경 자원 재할당
+2. 경계면 시야 유도 요소 추가 배치
+3. 문제 구간 방향으로의 시선 체류 시간 감소 처리
+4. 외곽 구역 접근 빈도 감소를 위한 생활 동선 수정`,
+      `후속 처리
+
+* 일반 개체 인지 위험도 낮음
+* 다만 반복 관측 시 "바깥이 비어 있다"는 해석 가능성 존재
+* 해당 표현 사용 개체 발생 시 즉시 관찰 등급 상향`,
+      `비고
+
+구조 결손 자체보다도 경계 바깥을 보려는 시도가 더 큰 위험 요소로 분류된다.
+필요 시 외곽 접근 동기를 우선 제거할 것.`
+    ]
+  }
+];
+
+// 백업 뷰어 상태
+let _backupViewerCallback = null;
+
+function scene_ep5_backup_night() {
+  setScene('// 5화 — 그날 밤');
+  setSprites([['player','[요원]']]);
+  setSpeaker('SYSTEM');
+
+  typeText(
+`당신은 야간 보고를 위해 노트북을 켰습니다.
+
+그런데—오늘 백업해 둔 파일이 폴더에 그대로 남아 있습니다.
+
+확인하시겠습니까?`,
+  ()=>{
+    _backupViewerCallback = scene_ep5_night_report;
+    showChoices([
+      {
+        text: '[ 예 ] 백업 파일을 열어본다.',
+        fn: ()=>showBackupDocList()
+      },
+      {
+        text: '[ 아니오 ] 그냥 보고서를 작성한다.',
+        fn: ()=>scene_ep5_night_report()
+      }
+    ]);
+  });
+}
+
+function scene_ep5_night_report() {
+  setScene('// 야간 보고서 — 5화');
+  setSprites([['player','[요원]']]);
+  document.getElementById('report-ui').style.display = 'flex';
+  setSpeaker('SYSTEM');
+
+  typeText(
+`오늘의 서버 처리 내용을 전송하십시오.`,
+  ()=>showChoices([
+    {
+      text: '사실 보고: "소거 중 분류 불명 파일 다수 확인. 내용 열람 후 소거 완료."',
+      fn: ()=>{
+        document.getElementById('report-ui').style.display = 'none';
+        changeStat('gov', 15);
+        showContinue(scene_ep5_5_start);
+      }
+    },
+    {
+      text: '거짓 보고: "지시된 데이터 전량 소거 완료. 이상 없음."',
+      fn: ()=>{
+        document.getElementById('report-ui').style.display = 'none';
+        changeStat('gov', -10);
+        showContinue(scene_ep5_5_start);
+      }
+    }
+  ]));
+}
+
+function showBackupDocList() {
+  // 문서 선택 화면
+  document.getElementById('report-ui').style.display='none';
+  setScene('// 백업 파일 열람');
+  setSprites([['player','[요원]']]);
+  setSpeaker('SYSTEM');
+
+  typeText(
+`[ 백업된 내부 문서 목록 ]
+어느 것을 확인하시겠습니까?`,
+  ()=>{
+    const choices = BACKUP_DOCS.map((doc, i) => ({
+      text: doc.title,
+      fn: ()=>showBackupDocPages(i, 0)
+    }));
+    choices.push({
+      text: '[ 닫기 ] 목록을 닫고 보고서를 작성한다.',
+      fn: ()=>scene_ep5_night_report()
+    });
+    showChoices(choices);
+  });
+}
+
+function showBackupDocPages(docIdx, pageIdx) {
+  const doc = BACKUP_DOCS[docIdx];
+  const page = doc.pages[pageIdx];
+  const isLast = pageIdx >= doc.pages.length - 1;
+
+  setScene('// ' + doc.title);
+  setSprites([['player','[요원]']]);
+  setSpeaker('[ 내부 문서 ]');
+
+  typeText(page, ()=>{
+    if(!isLast) {
+      // 다음 페이지 — continue 버튼(Enter 지원)
+      showContinue(()=>showBackupDocPages(docIdx, pageIdx + 1));
+    } else {
+      // 마지막 페이지 — "이전(목록으로)" continue 버튼(Enter 지원)
+      const btn = document.getElementById('continue-btn');
+      btn.textContent = '[ 이전 — 문서 목록으로 ]';
+      btn.style.display = 'block';
+      _continueHandler = () => {
+        btn.style.display = 'none';
+        btn.textContent = '[ 계속 — ENTER ]';
+        _continueHandler = null;
+        showBackupDocList();
+      };
+    }
+  });
+}
+
+/* -------------------------
+   5.5화 — Patch 신뢰도 강화 사건
+------------------------- */
+
+function scene_ep5_5_start() {
+  setScene('// 5.5화 — 고장난 장비');
+  setSprites([['patch','Patch'],['player','[요원]']]);
+  setSpeaker('SYSTEM');
+
+  typeText(
+`서버 처리 후 복귀하던 중, 복도에서 Patch와 마주쳤습니다.
+
+그는 무릎을 꿇고 팀 장비 중 하나를 뜯어보고 있습니다.
+부품이 여기저기 흩어져 있습니다.`,
+  ()=>showContinue(scene_ep5_5_talk));
+}
+
+function scene_ep5_5_talk() {
+  setSpeaker('Patch');
+  typeText(
+`...아, 방해하지 마.
+이 녀석, 처음부터 이상하게 반응하더니 결국 죽어버렸네.
+
+(투덜거리면서도 손은 멈추지 않습니다.)`,
+  ()=>showChoices([
+    {
+      text: '"내가 봐도 돼? 혼자 하는 것보다 빠를 수도 있어." 옆에 쭈그려 앉아 부품을 집어든다.',
+      fn: ()=>{
+        changeStat('P', 10);
+        scene_ep5_5_res_a();
+      }
+    },
+    {
+      text: '"뭐가 문제야? 꼭 고쳐야 하는거야?" 쓸데없이 붙잡고 있는 건 아닌지 확인한다.',
+      fn: ()=>{
+        changeStat('P', 8);
+        scene_ep5_5_res_b();
+      }
+    },
+    {
+      text: '"알아서 하겠지, 뭐." 그냥 지나간다. 방해하지 않는 게 낫겠다.',
+      fn: ()=>{
+        changeStat('P', -5);
+        scene_ep5_5_res_c();
+      }
+    }
+  ]));
+}
+
+function scene_ep5_5_res_a() {
+  setSpeaker('Patch');
+  typeText(
+`...흠.
+생각보다 손이 빠르네.
+
+(잠시 뜸을 들이다가)
+이거 이렇게 연결하면 안 돼. 줘봐, 내가 할게.
+
+...그래도 고마워. 혼자였으면 한 시간은 걸렸겠다.`,
+  ()=>showContinue(scene_ep5_5_bridge));
+}
+
+function scene_ep5_5_res_b() {
+  setSpeaker('Patch');
+  typeText(
+`고쳐야 하는거? 이건 내가 개인적으로 손보는 거야.
+고쳐야 하는 것 같은 건 없어.
+
+...그냥 잘못된 채로 두는 게 싫어서.`,
+  ()=>showContinue(scene_ep5_5_bridge));
+}
+
+function scene_ep5_5_res_c() {
+  setSpeaker('Patch');
+  typeText(
+`(당신이 지나가는 걸 흘끗 쳐다봅니다.)
+
+...뭐야, 관심 없으면 쳐다보질 말든가.
+
+(혼잣말처럼 중얼거리며 다시 손을 움직입니다.)`,
+  ()=>showContinue(scene_ep5_5_bridge));
+}
+
+function scene_ep5_5_bridge() {
+  setSpeaker('SYSTEM');
+  typeText(
+`Patch는 말이 많지 않습니다.
+하지만 그가 굳이 이 늦은 시간에 혼자 고치고 있는 이유—
+
+망가진 것을 그냥 두지 못한다는 것.
+당신은 그 부분이 조금 마음에 걸렸습니다.
+
+그리고 생각했습니다.
+만약 이 세계 자체가 망가진 것이라면,
+Patch는 무엇을 고쳐왔던 걸까.`,
+  ()=>showContinue(scene_ep6_start));
+}
+
+/* -------------------------
+   6화 — 대통령의 일기 (원안 유지)
+------------------------- */
+
+/* -------------------------
+   6화 진입 전 — 멤버 속마음 장면 (신뢰도 75 이상)
+------------------------- */
+
+function scene_ep6_start() {
+  // 신뢰도 75 이상인 멤버가 있으면 속마음 장면 먼저
+  const highTrust = [];
+  if(G.trust['L'] >= 75) highTrust.push('L');
+  if(G.trust['P'] >= 75) highTrust.push('P');
+  if(G.trust['V'] >= 75) highTrust.push('V');
+
+  if(highTrust.length > 0) {
+    scene_ep6_inner(highTrust, 0);
+  } else {
+    showDay(4, scene_ep6_actual_start);
+  }
+}
+
+function scene_ep6_inner(members, idx) {
+  if(idx >= members.length) {
+    showDay(4, scene_ep6_actual_start);
+    return;
+  }
+
+  const key = members[idx];
+  const next = ()=>scene_ep6_inner(members, idx+1);
+
+  if(key === 'L') {
+    setScene('// 속마음 — Lock');
+    setSprites([['lock','Lock']]);
+    setSpeaker('[ Lock — 내면의 목소리 ]');
+    typeText(
+`(당신이 잠시 자리를 비운 사이, Lock은 창밖을 바라보며 홀로 서 있습니다.)
+
+...신입은 이상하다.
+규정대로 움직이는 척하면서도,
+가끔 내가 예상하지 못한 방향으로 달려가.
+
+믿어도 되는 사람인지 아직 모르겠다.
+하지만—
+
+(짧은 침묵)
+
+...같이 있으면 숨이 조금 편해지는 건 사실이야.`,
+    ()=>showContinue(next));
+
+  } else if(key === 'P') {
+    setScene('// 속마음 — Patch');
+    setSprites([['patch','Patch']]);
+    setSpeaker('[ Patch — 내면의 목소리 ]');
+    typeText(
+`(Patch는 혼자 장비를 만지작거리며 중얼거립니다.)
+
+신입, 쓸데없이 자꾸 눈에 밟히네.
+
+나는 원래 사람한테 별로 기대 안 해.
+어차피 다 제 살길 찾아가더라.
+
+근데 저 녀석은 왜 이렇게 자꾸
+예상을 벗어나는 거야.
+
+(손을 멈추고 천장을 올려다봅니다.)
+
+...망가진 것만 고쳐온 내가
+처음으로 망가지지 않은 걸 발견한 것 같아서.
+
+불편하다고.`,
+    ()=>showContinue(next));
+
+  } else if(key === 'V') {
+    setScene('// 속마음 — Veil');
+    setSprites([['veil','Veil']]);
+    setSpeaker('[ Veil — 내면의 목소리 ]');
+    typeText(
+`(Veil은 빈 복도에서 손바닥을 내려다봅니다.)
+
+나는 매일 사람들의 기억을 지워.
+그들이 본 것, 느낀 것, 두려워한 것.
+
+근데 어째서인지...
+신입한테 받은 감정은 안 지워지네.
+
+(손을 꼭 쥡니다.)
+
+따뜻했어.
+그게 진짜라는 걸 아는데,
+지워야 하는 내가—
+
+...이 일이 맞는 건지 모르겠어.`,
+    ()=>showContinue(next));
+  }
+}
+
+function scene_ep6_actual_start() {
+  setScene('// 제6화 — 폐쇄 구역 7A');
+  setSprites([['player','[요원]']]);
+  setSpeaker('SYSTEM');
+
+  if(G.flags.hasBackup) {
+    typeText(
+`당신은 백업해 둔 내부 문서에 포함된 폐쇄 구역 정보를 단서 삼아
+야간 순찰을 틈타 7A 구역의 숨겨진 지하실에 은밀히 잠입했습니다.`,
+    ()=>showContinue(scene_ep6_diary1));
+  } else {
+    typeText(
+`정부의 지시로 7A 구역의 단순 순찰을 돌다가,
+우연히 감춰진 지하 터미널의 잠금을 해제했습니다.`,
+    ()=>showContinue(scene_ep6_diary1));
+  }
+}
+
+function scene_ep6_diary1() {
+  setScene('// 극비 문서 열람');
+  setSpeaker('[ 대통령의 일기 ]');
+
+  typeText(
+`20XX년 X월 X일: 종말의 서막
+지표면의 오염도는 이제 회복 불가능한 수준이다. 인류에게 남은 선택지는 단 하나, 육체를 캡슐에 보존하고 정신을 가상 세계 '에덴'으로 이주시키는 것뿐이다. 하지만 이 거대한 거짓말을 유지하기 위해선 대가가 필요하다.`,
+  ()=>showContinue(scene_ep6_diary2));
+}
+
+function scene_ep6_diary2() {
+  setSpeaker('[ 대통령의 일기 ]');
+
+  typeText(
+`20XX년 X월 X일: 세 가지의 침묵
+기억을 조작하고 시스템을 '테러'라고 속여야만 하는 이유는 명확하다.
+1. 혼란 방지: 좁은 캡슐 안에서 호흡기에 의존하고 있다는 진실은 국민들의 행복에 아무런 기여를 하지 않는다. 오히려 우울감과 상실감 증가가 우려된다.`,
+  ()=>showContinue(scene_ep6_diary3));
+}
+
+function scene_ep6_diary3() {
+  setSpeaker('[ 대통령의 일기 ]');
+
+  typeText(
+`2. 질서 유지: 돌아갈 '현실'이 없다는 절망은 도덕적 타락과 폭동을 부른다. 가짜라도 '내일'이 있다는 믿음이 필요하다.
+3. 국민들의 '현실' 노출 방지: 현실에 다가가려는 모든 행동은 시스템에 큰 오류를 일으킬 가능성이 있으며, 현실에 국민들이 노출 될 경우 국민들의 생명에 심각한 지장이 생긴다.
+'부정확한 신념'은 곧 죽음이다.`,
+  ()=>showContinue(scene_ep6_diary4));
+}
+
+function scene_ep6_diary4() {
+  setSpeaker('[ 대통령의 일기 ]');
+
+  typeText(
+`20XX년 X월 X일: Project X의 진실
+오늘 'Project X' 팀을 창설했다. 그들은 세계를 수호하는 영웅이라 믿겠지만, 사실 그들은 '무너져가는 데이터의 땜질꾼'들이다. 세계의 균열을 테러로 위장해 수리하고, 목격자의 뇌를 태우는 자들.`,
+  ()=>showContinue(scene_ep6_diary5));
+}
+
+function scene_ep6_diary5() {
+  setSpeaker('[ 대통령의 일기 ]');
+
+  typeText(
+`그리고 그들의 뒤에는... 그들이 진실을 알아채지 못하도록 '감시자(Watcher)'를 배치할 예정이다.`,
+  ()=>showContinue(scene_ep6_truth));
+}
+
+function scene_ep6_truth() {
+  setSpeaker('SYSTEM');
+
+  let clues = [];
+  if(G.flags.heardWitnessTruth) clues.push('목격자의 비현실적인 진술');
+  if(G.flags.sawPatchLog) clues.push('Patch가 본 기묘한 장비 반응');
+  if(G.flags.sawVeilBreak) clues.push('Veil이 짊어진 기억의 잔여 감정');
+
+  let clueText = clues.length
+    ? `\n\n그동안 쌓여온 ${clues.join(', ')}이 이제 하나의 진실로 이어집니다.`
+    : '';
+
+  typeText(
+`충격적인 진실.
+초능력 특수부대 Project X는 세상을 구하는 영웅이 아니라,
+부서져 가는 낡은 서버를 땜질하며 사람들의 눈과 귀를 가리는 통제 수단이었습니다.${clueText}`,
+  ()=>showContinue(()=>showDay(5, scene_ep7_start)));
+}
+
+/* -------------------------
+   7화 — 고백
+------------------------- */
+
+// 동참한 멤버 목록을 전역으로 추적
+let G_allies = []; // 동참한 멤버 key 배열 ['L','P','V']
+let G_chosen = { key:'', name:'', sprite:'' }; // 처음 설득한 멤버
+
+function scene_ep7_start() {
+  G_allies = [];
+  setScene('// 제7화 — 폭로의 대가');
+  setSprites([['lock','Lock'],['patch','Patch'],['veil','Veil'],['player','[요원]']]);
+  setSpeaker('SYSTEM');
+
+  typeText(
+`다음 날 아침, 본부.
+혼자서는 이 거대한 가짜 세상을 뒤집을 수 없습니다.
+
+누군가를 설득해야 합니다.
+
+(각 멤버의 신뢰도와 현재 정부 감시도 수치가
+이후 전개에 영향을 미칩니다.)`,
+  ()=>showChoices([
+    {
+      text: '아무에게도 말하지 않고 조용히 정부의 개로 살아간다.\n(이 진실을 혼자 짊어지고 침묵을 택한다.)',
+      fn: scene_ep7_normal
+    },
+    {
+      text: '원칙과 정의를 중시하는 Lock에게 먼저 말을 꺼낸다.\n(그가 이 진실을 어떻게 받아들일지는 알 수 없다.)',
+      fn: ()=>eval_trust('L', 'Lock', 'lock')
+    },
+    {
+      text: '시스템의 맹점을 누구보다 잘 아는 Patch에게 털어놓는다.\n(그의 반응이 어떨지—짐작하기 어렵다.)',
+      fn: ()=>eval_trust('P', 'Patch', 'patch')
+    },
+    {
+      text: '사람의 감정을 가장 깊이 이해하는 Veil에게 고백한다.\n(그녀가 이 진실을 받아들일 준비가 됐는지는 모른다.)',
+      fn: ()=>eval_trust('V', 'Veil', 'veil')
+    }
+  ]));
+}
+
+function scene_ep7_normal() {
+  setSprites([['player', '[요원]']]);
+  setSpeaker('[ 독백 ]');
+  typeText(
+`...이 진실이 세상에 퍼지면 어떻게 될까. 혼란, 절망, 폭동... 내가 그 모든 걸 감당할 수 있을까. 그냥 모른 척하면, 적어도 지금 이 평화는 유지되잖아.`,
+  ()=>showContinue(ending_normal));
+}
+
+// 멤버별 동참 대사
+function getMemberJoinLine(name) {
+  if(name === 'Lock') return `...미친 소리 같지만, 지금까지의 모든 위화감이 설명됩니다.
+규칙이 사람을 지키기 위한 것이라 믿어왔는데... 규칙 자체가 거짓이었다면, 지켜야 할 건 따로 있겠군요.
+001 요원...아니, 지금까지 내게 보여주었던 그 태도를 믿어보도록 하지.`;
+  if(name === 'Patch') return `하... 씨, 그래서였군.
+내가 맨날 고쳐온 게 폭탄이 아니라 이 썩은 가짜 세계의 버그였다고?
+좋아. 나도 이 지긋지긋한 시스템에 질릴 만큼 질렸어.`;
+  return `...그래서 내가 지운 사람들의 눈빛이 그렇게 이상했던 거구나.
+내가 지켜왔다고 믿었던 게, 사실은 다 빼앗아온 거였다면...
+나도 끝까지 갈게.`;
+}
+
+// 멤버별 설득 실패 대사 (신고는 안 하고 이탈)
+function getMemberRefuseLine(name) {
+  if(name === 'Lock') return `...001 요원, 당신이 농담을 하는 건지 나를 시험하는 건지 모르겠군요.
+하지만 나는 그 이야기를 신뢰할 수 없습니다.
+
+미안합니다. 나는 이 팀에서 빠지겠습니다.`;
+  if(name === 'Patch') return `...솔직히 말하면 나도 이상하다고 느낀 적 있어.
+근데... 나는 아직 준비가 안 됐어.
+미안하다, 신입. 네 말만 믿고 정부를 배반할 수는 없어.`;
+  return `...나도 뭔가 이상하다고 느낀 건 사실이야.
+근데 나는... 무서워. 아직은. 내가 너만 믿고 어떻게...
+나는 못 가겠어. 미안해.`;
+}
+
+function eval_trust(key, name, spriteKey) {
+  if (G.gov >= 80) {
+    setSprites([['gov', '정부 요원'], ['player','[요원]']]);
+    setSpeaker('SYSTEM');
+    typeText(
+`[ 경고: 배반 행위 감지. 즉시 사살 모드로 전환합니다. ]
+
+당신이 입을 떼는 순간, 날카로운 사이렌이 울립니다.
+평소 당신을 주시하던 정부의 감시망을 피하지 못했습니다.`,
+    ()=>showContinue(ending_execution));
+    return;
+  }
+
+  if (G.trust[key] < 75) {
+    // 신뢰도 부족 — 신고 → 지워진 데이터 BAD END
+    setSprites([[spriteKey, name], ['player','[요원]']]);
+    setSpeaker(name);
+    typeText(
+`신입, 너 제정신이야? 아니면 나를 시험하는 건가?
+
+(차갑게 무전기를 든다)
+...본부, 응답하라. 여기는 Project X. 신입이 완전히 미쳤다.
+처리를 요청한다.`,
+    ()=>showContinue(()=>ending_betrayal(name)));
+    return;
+  }
+
+  // 신뢰도 75 이상 — 동참
+  G_chosen = { key, name, sprite: spriteKey };
+  G_allies.push(key);
+  setSprites([[spriteKey, name], ['player','[요원]']]);
+  setSpeaker(name);
+
+  const joinLine = getMemberJoinLine(name);
+
+  // 세 명 모두 75 이상이면 TRUE END 분기
+  const allHigh = G.trust['L'] >= 75 && G.trust['P'] >= 75 && G.trust['V'] >= 75;
+
+  const allInLine = name === 'Lock'
+    ? `...나머지 둘도 설득할 수 있을 겁니다. 다 같이 가야죠.`
+    : `...나머지 애들도 설득할 수 있어. 다 같이 가자.`;
+
+  const persuadeOthersLine = name === 'Lock'
+    ? `좋습니다. 나머지도 같이 설득해보죠.`
+    : `좋아. 나머지 애들도 같이 설득해보자.`;
+
+  if (allHigh) {
+    typeText(`${joinLine}\n\n${allInLine}`,
+    ()=>showContinue(scene_ep7_true_persuade));
+  } else {
+    typeText(`${joinLine}\n\n${persuadeOthersLine}`,
+    ()=>showContinue(()=>scene_ep7_persuade_others(key, name)));
+  }
+}
+
+// TRUE END 분기: 세 명 모두 75 이상, 나머지도 다 설득됨
+function scene_ep7_true_persuade() {
+  const chosen = G_chosen;
+  const others = [
+    {key:'L', name:'Lock', sprite:'lock'},
+    {key:'P', name:'Patch', sprite:'patch'},
+    {key:'V', name:'Veil', sprite:'veil'}
+  ].filter(m => m.key !== chosen.key);
+
+  G_allies = ['L','P','V'];
+
+  const spriteList = [['lock','Lock'],['patch','Patch'],['veil','Veil'],['player','[요원]']];
+  setSprites(spriteList);
+  setSpeaker('SYSTEM');
+
+  typeText(
+`${chosen.name}의 말에, 나머지 팀원들도 침묵으로 듣고 있었습니다.
+
+긴 침묵 끝에—`,
+  ()=>showContinue(()=>{
+    setSpeaker(others[0].name);
+    typeText(getMemberJoinLine(others[0].name),
+    ()=>showContinue(()=>{
+      setSpeaker(others[1].name);
+      typeText(getMemberJoinLine(others[1].name),
+      ()=>showContinue(scene_ep7_all_in));
+    }));
+  }));
+}
+
+function scene_ep7_all_in() {
+  setSprites([['lock','Lock'],['patch','Patch'],['veil','Veil'],['player','[요원]']]);
+  setSpeaker('SYSTEM');
+  typeText(
+`Project X 전원이 같은 방향을 바라보고 있습니다.
+
+이제 문제는 단 하나—
+어떻게 정부 서버 중추에 침투하느냐입니다.`,
+  ()=>showContinue(scene_ep8_true_infiltrate));
+}
+
+// GOOD END 분기: 한 명만 설득, 나머지는 신뢰도에 따라 동참 or 이탈
+function scene_ep7_persuade_others(chosenKey, chosenName) {
+  const others = [
+    {key:'L', name:'Lock', sprite:'lock'},
+    {key:'P', name:'Patch', sprite:'patch'},
+    {key:'V', name:'Veil', sprite:'veil'}
+  ].filter(m => m.key !== chosenKey);
+
+  const spriteList = [['lock','Lock'],['patch','Patch'],['veil','Veil'],['player','[요원]']];
+  setSprites(spriteList);
+  setSpeaker(chosenName);
+
+  typeText(
+`(${chosenName}이 나머지 팀원들을 불러모았습니다.)
+
+...둘 다 들어봐. 우리가 해온 일이 뭔지, 이 요원이 알아낸 게 있어.`,
+  ()=>showContinue(()=>scene_ep7_persuade_react(others, 0)));
+}
+
+function scene_ep7_persuade_react(others, idx) {
+  if(idx >= others.length) {
+    // 설득 결과 정리
+    const joined = others.filter(m => G.trust[m.key] >= 75);
+    joined.forEach(m => { if(!G_allies.includes(m.key)) G_allies.push(m.key); });
+
+    if(joined.length === 0) {
+      // 아무도 안 합류
+      setSpeaker('SYSTEM');
+      setSprites([['player','[요원]'],[G_chosen.sprite, G_chosen.name]]);
+      typeText(
+`그러나 나머지는 받아들이지 못했습니다. 그들은 불신의 표정을 짓고는, 신고는 하지 않겠다며 조용히 뒤돌아 사라집니다.
+
+${G_chosen.name}과 당신만이 남았습니다.`,
+      ()=>showContinue(()=>scene_ep8_normal_infiltrate(G_chosen.name)));
+    } else {
+      // 일부 합류
+      const allNames = [G_chosen.name, ...joined.map(m=>m.name)].join(', ');
+      setSpeaker('SYSTEM');
+      setSprites([[G_chosen.sprite,G_chosen.name],...joined.map(m=>[m.sprite,m.name]),['player','[요원]']]);
+      typeText(
+`${joined.map(m=>m.name).join(', ')}도 함께하기로 했습니다.
+그러나 나머지 한 명은 불신의 표정을 지으며, 신고는 하지 않겠다는 말을 남기고는 조용히 자리를 떴습니다. 
+
+${allNames}과 당신이 함께 나아갑니다.`,
+      ()=>showContinue(()=>scene_ep8_normal_infiltrate(allNames)));
+    }
+    return;
+  }
+
+  const m = others[idx];
+  setSprites([[m.sprite, m.name], ['player','[요원]']]);
+  setSpeaker(m.name);
+
+  if(G.trust[m.key] >= 75) {
+    typeText(getMemberJoinLine(m.name),
+    ()=>showContinue(()=>scene_ep7_persuade_react(others, idx+1)));
+  } else {
+    typeText(getMemberRefuseLine(m.name),
+    ()=>showContinue(()=>scene_ep7_persuade_react(others, idx+1)));
+  }
+}
+
+/* -------------------------
+   8화 — 침입 (GOOD END 분기)
+------------------------- */
+
+function scene_ep8_normal_infiltrate(allyNames) {
+  setScene('// 제8화 — 균열을 향해');
+  setSprites([['player','[요원]']]);
+  setSpeaker('SYSTEM');
+
+  typeText(
+`${allyNames}과 함께, 당신은 정부 서버 중추로 향합니다.
+경비가 삼엄합니다. 어떻게 침투하겠습니까?`,
+  ()=>showChoices([
+    {
+      text: '[ 전투 ] 정면 돌파 — 빠르게 치고 들어간다.\n(감시도 상승, 하지만 시간을 번다.)',
+      fn: ()=>{
+        changeStat('gov', 15);
+        scene_ep8_normal_mid(allyNames, 'combat');
+      }
+    },
+    {
+      text: '[ 스텔스 ] 감시망 우회 — 몰래 침투한다.\n(시간이 걸리지만 감시도를 낮게 유지한다.)',
+      fn: ()=>{
+        changeStat('gov', -5);
+        scene_ep8_normal_mid(allyNames, 'stealth');
+      }
+    }
+  ]));
+}
+
+function scene_ep8_normal_mid(allyNames, method) {
+  setSpeaker('SYSTEM');
+
+  const desc = method === 'combat'
+    ? `총성이 울립니다. ${allyNames}이 앞장서 길을 열었고, 당신은 그 뒤를 따라 복도를 질주했습니다.
+부상자가 나왔지만, 서버실 문 앞에 서는 데 성공했습니다.`
+    : `숨죽인 채 감시 드론의 패턴을 읽었습니다.
+${allyNames}이 당신의 신호에 맞춰 움직이며, 단 한 번의 경보도 없이 서버실 앞에 도달했습니다.`;
+
+  typeText(desc, ()=>showContinue(()=>scene_ep8_normal_server(allyNames)));
+}
+
+function scene_ep8_normal_server(allyNames) {
+  setSprites([['president','대통령'],['player','[요원]']]);
+  setSpeaker('대통령 [홀로그램]');
+
+  typeText(
+`서버실 한가운데, 홀로그램이 점화됩니다.
+
+"요원.
+자네가 그 전송 버튼을 누르는 순간,
+수천만 명의 시민들이 이 평화로운 낙원에서 쫓겨나
+잿빛 지옥(현실)에서 눈을 뜨게 된다.
+
+정말 그 책임을 질 텐가?"`,
+  ()=>showContinue(()=>scene_ep8_normal_choice(allyNames)));
+}
+
+function scene_ep8_normal_choice(allyNames) {
+  setSpeaker('SYSTEM');
+  typeText(
+`손끝에 인류의 운명이 달려있습니다.
+마지막 선택을 하십시오.`,
+  ()=>showChoices([
+    {
+      text: '[ 전송 ] 버튼을 내리친다.\n진실은 그것이 아무리 잔인해도, 사람들이 선택할 수 있어야 한다.',
+      className: 'danger',
+      fn: ()=>scene_ending_normal_member(allyNames)
+    },
+    {
+      text: '[ 중단 ] 손을 뗀다.\n대통령의 말이 맞는지도 모른다. 진실만이 전부는 아닐 수 있다.',
+      fn: scene_ending_secret
+    }
+  ]));
+}
+
+function scene_ending_normal_member(allyNames) {
+  if(G.flags.hasBackup && G.flags.heardWitnessTruth) {
+    // 증거 전송 후 Good End
+    scene_ending_send_evidence(()=>{
+      setSprites([['player','[요원]']]);
+      setSpeaker('[ 독백 ]');
+      typeText(
+`이것이 인류가 감당해야 할 진실이다...
+
+당신은 망설임 없이 전송 버튼을 내리쳤습니다.`,
+      ()=>showContinue(()=>ending_normal_member(allyNames)));
+    });
+  } else {
+    // 플래그 미충족 — Bad End
+    scene_ending_bad_evidence();
+  }
+}
+
+/* -------------------------
+   증거 전송 연출 & Bad End
+------------------------- */
+
+function scene_ending_send_evidence(afterFn) {
+  setSprites([['player','[요원]']]);
+  setSpeaker('[ 독백 ]');
+  typeText(
+`당신은 지금까지 모은 증거들을 파일에 정리했습니다.
+
+— 백업 파일: 내부 환경 이상 처리 기록 (EER-021 / EER-034 / EER-041 / EER-052)
+— 목격자 진술: "세상 자체가 찢어진 것 같았다"
+
+전송 준비 완료.`,
+  ()=>showContinue(afterFn));
+}
+
+function scene_ending_bad_evidence() {
+  setSprites([['president','대통령'],['player','[요원]']]);
+  setSpeaker('대통령 [홀로그램]');
+  typeText(
+`전송이 이루어졌습니다.
+
+그러나—시민들은 아무것도 믿지 않았습니다.
+증거가 없는 주장은 음모론에 불과했으니까요.
+
+"그러게 준비를 좀 더 하지 그랬나.
+혼자서 세상을 바꾸려 했다니... 안타까운 신입이었는데."`,
+  ()=>showContinue(()=>{
+    setSpeaker('SYSTEM');
+    typeText(
+`무장 요원들이 서버실을 에워쌉니다.
+
+당신과 함께 온 팀원들은 눈앞에서 제거됩니다.
+그리고 마지막으로, 당신의 차례가 왔습니다.`,
+    ()=>showContinue(ending_bad_evidence_end));
+  }));
+}
+
+function ending_bad_evidence_end() {
+  showEndingScreen(
+    'BAD END : 증거 불충분',
+    '시민들은 믿지 않았습니다. 증거가 없는 진실은 거짓과 다를 바 없었으니까요.<br><br>대통령은 안타깝다는 말을 남겼고, 무장 요원들이 들이닥쳐 모든 것이 끝났습니다.<br>당신의 이름은 기록에서 지워졌습니다.',
+    true, false
+  );
+}
+
+/* -------------------------
+   8화 — 침입 (TRUE END 분기)
+------------------------- */
+
+function scene_ep8_true_infiltrate() {
+  setScene('// 제8화 — PROJECT X: EXODUS');
+  setSprites([['lock','Lock'],['patch','Patch'],['veil','Veil'],['player','[요원]']]);
+  setSpeaker('SYSTEM');
+
+  typeText(
+`네 사람이 함께 정부 서버 중추로 향합니다.
+이것은 단순한 침투가 아닙니다—세상을 되돌리는 작전입니다.
+
+어떻게 침투하겠습니까?`,
+  ()=>showChoices([
+    {
+      text: '[ 전투 ] Patch가 보안 드론을 역이용해 정면 돌파한다.\n(빠르지만 전면전이다.)',
+      fn: ()=>{
+        changeStat('gov', 10);
+        scene_ep8_true_combat();
+      }
+    },
+    {
+      text: '[ 스텔스 ] Lock이 정보망을 차단하고 사각지대로 우회한다.\n(느리지만 무혈 침투가 가능하다.)',
+      fn: ()=>{
+        changeStat('gov', -10);
+        scene_ep8_true_stealth();
+      }
+    }
+  ]));
+}
+
+function scene_ep8_true_combat() {
+  setSpeaker('Patch');
+  setSprites([['patch','Patch'],['player','[요원]']]);
+  typeText(
+`좋아, 이건 내 전문이지.
+
+(Patch가 공중의 감시 드론들을 장악합니다. 드론들이 방향을 바꿔 정부 요원들을 향해 돌진합니다.)
+
+전송 완료. 이제 이 서버의 주인은 빌어먹을 정부가 아니라, 이 땅을 밟고 서 있는 사람들이야.
+신입, 널 믿고 끝까지 갈게.`,
+  ()=>showContinue(scene_ep8_true_lock));
+}
+
+function scene_ep8_true_stealth() {
+  setSpeaker('Lock');
+  setSprites([['lock','Lock'],['player','[요원]']]);
+  typeText(
+`외부 보안팀 절반이 투항했습니다.
+나머지는 제가 막겠습니다.
+
+걱정 마십시오, 요원님.
+당신이 만든 이 기회를 누구도 망치게 두지 않을 겁니다.`,
+  ()=>showContinue(scene_ep8_true_lock));
+}
+
+function scene_ep8_true_lock() {
+  if(!G_allies.includes('L')) { scene_ep8_true_veil(); return; }
+  setSpeaker('Lock');
+  setSprites([['lock','Lock'],['patch','Patch'],['veil','Veil'],['player','[요원]']]);
+  typeText(
+`하급 요원 다수가 총기를 내려놓았습니다.
+그들은 초능력자에다가 유능하기로 유명한 Lock에게 대항할 만큼의 실력을 갖추고 있지 않았습니다.
+
+서버실까지의 길이 열렸습니다.`,
+  ()=>showContinue(scene_ep8_true_veil));
+}
+
+function scene_ep8_true_veil() {
+  setSpeaker('Veil');
+  setSprites([['veil','Veil'],['player','[요원]']]);
+  typeText(
+`사람들의 공포가... 희망으로 바뀌고 있어요.
+
+제가 평생 지워온 감정들이 이제 다시 피어오르고 있어요.
+이제 제가 할 일은 그들이 내일의 태양을 두려워하지 않게 돕는 거겠죠.`,
+  ()=>showContinue(scene_ep8_true_server));
+}
+
+function scene_ep8_true_server() {
+  setSprites([['president','대통령'],['player','[요원]']]);
+  setSpeaker('대통령 [홀로그램]');
+  typeText(
+`마침내, 서버 중추실.
+
+"요원.
+자네가 그 전송 버튼을 누르는 순간,
+수천만 명의 시민들이 이 평화로운 낙원에서 쫓겨나
+잿빛 지옥(현실)에서 눈을 뜨게 된다.
+
+정말 그 책임을 질 텐가?"`,
+  ()=>showContinue(scene_ep8_true_president2));
+}
+
+function scene_ep8_true_president2() {
+  setSpeaker('대통령 [홀로그램]');
+  typeText(
+`"현실은 이미 끝났다.
+우리가 지켜온 것은 진실이 아니라 생존이다.
+
+사람은 거짓만으로 살지 못하지만,
+희망 없는 진실만으로도 살지 못한다.
+
+나는 인류를 속인 것이 아니네.
+절망으로부터 보호한 것일 뿐."`,
+  ()=>showContinue(scene_ep8_true_choice));
+}
+
+function scene_ep8_true_choice() {
+  setSpeaker('SYSTEM');
+  typeText(
+`손끝에 인류의 운명이 달려있습니다.
+마지막 선택을 하십시오.`,
+  ()=>showChoices([
+    {
+      text: '[ 전송 ] 버튼을 내리친다.\n진실은 그것이 아무리 잔인해도, 사람들이 선택할 수 있어야 한다.',
+      className: 'danger',
+      fn: scene_ending_true_exodus
+    },
+    {
+      text: '[ 중단 ] 손을 뗀다.\n대통령의 말이 맞는지도 모른다. 진실만이 전부는 아닐 수 있다.',
+      fn: scene_ending_secret
+    }
+  ]));
+}
+
+function applyExodusColors() {
+  const game = document.getElementById('game');
+  const dialogueBox = document.getElementById('dialogue-box');
+  const hud = document.getElementById('hud');
+  const sceneHeader = document.getElementById('scene-header');
+
+  game.style.transition = 'background 2s ease';
+  game.style.background = '#e8f4ff';
+  game.style.color = '#1a2a4a';
+
+  dialogueBox.style.transition = 'background 2s, border-color 2s';
+  dialogueBox.style.background = '#d0e8ff';
+  dialogueBox.style.borderColor = '#6aaad0';
+
+  hud.style.transition = 'background 2s, border-color 2s';
+  hud.style.background = '#c0dcf0';
+  hud.style.borderColor = '#6aaad0';
+
+  sceneHeader.style.transition = 'color 2s, border-color 2s';
+  sceneHeader.style.color = '#1a4a8a';
+  sceneHeader.style.borderColor = '#1a4a8a';
+
+  document.getElementById('dialogue-text').style.color = '#1a2a4a';
+  document.getElementById('dialogue-speaker').style.color = '#1a4a8a';
+}
+
+function scene_ending_true_exodus() {
+  // 플래그 체크: 두 개 모두 있어야 진짜 True End
+  if(G.flags.hasBackup && G.flags.heardWitnessTruth) {
+    // 증거 전송 연출 후 True End
+    scene_ending_send_evidence(()=>{
+      setSprites([['lock','Lock'],['patch','Patch'],['veil','Veil'],['player','[요원]']]);
+      setSpeaker('Patch');
+      typeText(`전송 완료.\n\n`, () => {
+        const el = document.getElementById('dialogue-text');
+        const cursor = el.querySelector('#cursor-blink');
+        let dotCount = 0;
+        const dotTimer = setInterval(() => {
+          if (dotCount < 3) {
+            cursor.before('.');
+            dotCount++;
+          } else {
+            clearInterval(dotTimer);
+            applyExodusColors();
+            typeText(`세상이 깨어나고 있어.`, () => showContinue(scene_ending_exodus_lock));
+          }
+        }, 700);
+      });
+    });
+  } else {
+    // 플래그 미충족 — Bad End
+    scene_ending_bad_evidence();
+  }
+}
+
+function scene_ending_exodus_lock() {
+  setSpeaker('Lock');
+  typeText(
+`혼란이 올 겁니다. 폭동도, 절망도.
+하지만 그 끝에—사람들은 스스로 선택할 수 있게 됩니다.
+그게 우리가 지켜야 했던 것이었습니다.`,
+  ()=>showContinue(scene_ending_exodus_veil));
+}
+
+function scene_ending_exodus_veil() {
+  setSpeaker('Veil');
+  typeText(
+`...문이 열리고 있어.
+처음으로 맡아보는 바깥의 공기—먼지와 잿빛이지만,
+확실해. 이건 진짜야.`,
+  ()=>showContinue(scene_ending_exodus_final));
+}
+
+function scene_ending_exodus_final() {
+  setSpeaker('[ 독백 ]');
+  setSprites([['player','[요원]']]);
+  typeText(
+`햇빛이 비칩니다.
+오염된 하늘 사이로, 희미하지만 분명한 빛.
+
+네 사람은 그 빛 아래에서 서로를 바라봤습니다.
+감시자도, 요원도 아닌—인간으로서.
+
+그리고 첫 번째 임시 시민 의회가 열렸습니다.`,
+  ()=>showContinue(ending_true_exodus));
+}
+
+function scene_ending_secret() {
+  setSprites([['president', '대통령'], ['player', '[요원]']]);
+  setSpeaker('대통령 [홀로그램]');
+  typeText(
+`현명한 선택이네, 001 요원.
+그대의 동료들은 안타깝게 되었지만...
+
+그대에겐 그에 걸맞은 보상이 주어질 것이네.`,
+  ()=>showContinue(ending_secret));
+}
+
+/* -------------------------
+   엔딩
+------------------------- */
+
+function showEndingScreen(title, desc, isBadEnd, isTrue) {
+  document.getElementById('hud').style.display='none';
+  document.getElementById('main').style.display='none';
+
+  const ov = document.getElementById('overlay');
+  ov.style.display='flex';
+  ov.style.opacity='0';
+
+  // TRUE END: 화면 색 반전
+  if(isTrue) {
+    ov.style.background = '#e8f4ff';
+    ov.style.color = '#1a2a4a';
+  } else {
+    ov.style.background = '#000';
+  }
+
+  let btns = `<button class="btn-sys" onclick="location.reload()" style="${isTrue ? 'color:#1a4a8a;border-color:#1a4a8a;' : 'color:#fff;border-color:#fff;'}">[ 시스템 재부팅 (REBOOT) ]</button>`;
+  if(isBadEnd && SaveData) {
+    btns += `<button class="btn-sys" onclick="hideEndingAndRestore()" style="color:#e05050;border-color:#e05050;margin-left:10px;">[ 4화 세이브 복원 (RESTORE) ]</button>`;
+  }
+
+  const titleColor = isTrue ? '#1a4a8a' : '#fff';
+  const descColor  = isTrue ? '#2a3a5a' : '#aaa';
+
+  ov.innerHTML = `
+    <h1 style="color:${titleColor};text-shadow:${isTrue ? '0 0 20px rgba(100,160,255,0.4)' : 'none'};">${title}</h1>
+    <p style="color:${descColor};max-width:600px;line-height:1.8;">${desc}</p>
+    <div>${btns}</div>
+  `;
+
+  setTimeout(()=>{ ov.style.opacity='1'; }, 100);
+}
+
+function hideEndingAndRestore() {
+  document.getElementById('overlay').style.opacity = '0';
+  setTimeout(() => {
+    document.getElementById('overlay').style.display='none';
+    document.getElementById('hud').style.display='flex';
+    document.getElementById('main').style.display='flex';
+    restoreCheckpoint();
+  }, 800);
+}
+
+function ending_normal() {
+  showEndingScreen(
+    'NORMAL END : 완벽한 부품',
+    '당신은 두려움에 진실을 외면했습니다. 우수 요원으로 승진했지만, 거울 속의 당신은 영혼 없는 정부의 인형일 뿐입니다. 영원히 진실을 연기하며 살아갑니다.',
+    false, false
+  );
+}
+
+function ending_normal_member(allyNames) {
+  showEndingScreen(
+    `GOOD END : ${allyNames}`,
+    `${allyNames}과 함께 진실을 전송했습니다. 세상은 충격에 빠졌고, 누군가는 부정하며 누군가는 절규했습니다.<br><br>혼자가 아니었기에 버틸 수 있었습니다. 불완전하지만, 당신들은 인간으로서 첫 걸음을 내디뎠습니다.`,
+    false, false
+  );
+}
+
+function ending_execution() {
+  showEndingScreen(
+    'BAD END : 조기 숙청',
+    '무장 요원들이 들이닥쳐 당신은 동료들이 보는 앞에서 제거당했습니다. 시스템의 벽은 너무나도 높았습니다.',
+    true, false
+  );
+}
+
+function ending_betrayal(name) {
+  showEndingScreen(
+    'BAD END : 지워진 데이터',
+    `${name}은(는) 당신을 배신자로 간주했습니다. 정부 요원들이 들이닥치고, Veil이 당신의 이마에 손을 올립니다. 당신의 기억은 포맷되고 당신은 아무것도 모르는 채 파면당하게 됩니다.`,
+    true, false
+  );
+}
+
+function ending_secret() {
+  showEndingScreen(
+    'SECRET END : 새로운 감시자',
+    '동조한 팀원들은 모두 처형당했지만, 당신은 침묵의 대가로 정부의 핵심 간부가 되었습니다. 이제 당신은 진실을 숨기는 쪽의 가장 깊은 곳에서 새로운 감시자가 됩니다.',
+    false, false
+  );
+}
+
+function ending_true_exodus() {
+  showEndingScreen(
+    'TRUE END : 에덴의 귀환',
+    'Patch의 손끝에서 진실이 퍼졌고, Lock이 길을 열었으며, Veil이 희망을 심었습니다.<br><br>세상은 충격에 빠졌지만—폐허 속에서 사람들은 처음으로 스스로의 눈으로 하늘을 바라봤습니다. 임시 시민 의회의 첫 회의가 열리던 날, 창문 너머로 햇빛이 비쳤습니다.<br><br>감시자의 임무는 끝났습니다. 이제 당신은 한 명의 인간입니다.',
+    false, true
+  );
+}
+
+updateHUD();
+</script>
+</body>
+</html>
